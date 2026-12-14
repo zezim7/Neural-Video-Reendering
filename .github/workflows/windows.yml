@@ -10,11 +10,11 @@ on:
   workflow_dispatch:
     inputs:
       publish_release:
-        description: 'Publicar GitHub Release com os ZIPs completos'
+        description: 'Publicar GitHub Release com os instaladores (.exe) e ZIPs completos'
         type: boolean
         default: false
       release_tag:
-        description: 'Tag da release manual (ex: v1.0.0; vazio usa windows-<sha>)'
+        description: 'Tag da release manual (ex: v1.4.0; vazio usa windows-<sha>)'
         type: string
         default: ''
 
@@ -27,7 +27,7 @@ jobs:
     env:
       BUILD_PACKAGES: ${{ startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'test-packages') }}
     runs-on: windows-2022
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -51,13 +51,72 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Empacotar o motor e o editor
+      - name: Empacotar ZIPs e gerar instaladores Windows (.exe)
         if: env.BUILD_PACKAGES == 'true'
-        run: python scripts/package-windows.py
+        env:
+          REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          INPUT_TAG: ${{ inputs.release_tag }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = ''
+          if ($env:REF_TYPE -eq 'tag' -and $env:REF_NAME -match '^v?(\d+\.\d+\.\d+)$') {
+            $version = $Matches[1]
+          } elseif (-not [string]::IsNullOrWhiteSpace($env:INPUT_TAG) -and $env:INPUT_TAG.Trim() -match '^v?(\d+\.\d+\.\d+)$') {
+            $version = $Matches[1]
+          } else {
+            [xml]$csproj = Get-Content App/VideoNR.csproj
+            $version = $csproj.Project.PropertyGroup.Version.Trim()
+          }
+
+          $hasIscc = (Get-Command iscc -ErrorAction SilentlyContinue) -or (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe") -or (Test-Path "${env:ProgramFiles}\Inno Setup 6\ISCC.exe")
+          if (-not $hasIscc) {
+            choco install innosetup -y --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'Falha ao instalar o Inno Setup via Chocolatey.' }
+          }
+
+          foreach ($vendor in 'NVIDIA', 'AMD') {
+            python scripts/package-windows.py --vendor $vendor --stage-dir dist/stage
+            if ($LASTEXITCODE -ne 0) { throw "Falha ao empacotar o pacote $vendor." }
+
+            ./installer/build-installer.ps1 -Vendor $vendor -Version $version -PublishDir "dist/stage/$vendor" -OutputDir dist
+            if ($LASTEXITCODE -ne 0) { throw "Falha ao gerar o instalador $vendor." }
+
+            Remove-Item -Recurse -Force "dist/stage/$vendor"
+          }
+          if (Test-Path dist/stage) { Remove-Item -Recurse -Force dist/stage }
+
+          $releaseFiles = @(
+            'VideoNR-NVIDIA-Setup-win-x64.exe',
+            'VideoNR-AMD-Setup-win-x64.exe',
+            'VideoNR-NVIDIA-win64.zip',
+            'VideoNR-AMD-win64.zip'
+          )
+          $lines = foreach ($file in $releaseFiles) {
+            $hash = (Get-FileHash -Algorithm SHA256 (Join-Path dist $file)).Hash.ToLowerInvariant()
+            "$hash  $file"
+          }
+          [System.IO.File]::WriteAllText('dist/SHA256SUMS.txt', (($lines -join "`n") + "`n"), [System.Text.UTF8Encoding]::new($false))
       - name: Testar a primeira abertura dos ZIPs
         if: env.BUILD_PACKAGES == 'true'
         run: ./scripts/test-package.ps1 -Directory dist
-      - name: Disponibilizar pacote AMD
+      - name: Disponibilizar instalador NVIDIA (.exe)
+        if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'test-packages')
+        uses: actions/upload-artifact@v4
+        with:
+          name: VideoNR-NVIDIA-Setup-win-x64
+          path: dist/VideoNR-NVIDIA-Setup-win-x64.exe
+          compression-level: 0
+          retention-days: 14
+      - name: Disponibilizar instalador AMD (.exe)
+        if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'test-packages')
+        uses: actions/upload-artifact@v4
+        with:
+          name: VideoNR-AMD-Setup-win-x64
+          path: dist/VideoNR-AMD-Setup-win-x64.exe
+          compression-level: 0
+          retention-days: 14
+      - name: Disponibilizar pacote AMD (ZIP)
         if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'test-packages')
         uses: actions/upload-artifact@v4
         with:
@@ -65,13 +124,20 @@ jobs:
           path: dist/VideoNR-AMD-win64.zip
           compression-level: 0
           retention-days: 14
-      - name: Disponibilizar pacote NVIDIA
+      - name: Disponibilizar pacote NVIDIA (ZIP)
         if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'test-packages')
         uses: actions/upload-artifact@v4
         with:
           name: VideoNR-NVIDIA-win64
           path: dist/VideoNR-NVIDIA-win64.zip
           compression-level: 0
+          retention-days: 14
+      - name: Disponibilizar checksums
+        if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'test-packages')
+        uses: actions/upload-artifact@v4
+        with:
+          name: SHA256SUMS.txt
+          path: dist/SHA256SUMS.txt
           retention-days: 14
       - name: Publicar a release
         if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish_release)
@@ -88,10 +154,26 @@ jobs:
           } else {
             $tag = "windows-$($env:GITHUB_SHA.Substring(0, 12))"
           }
+          $assets = @(
+            'dist/VideoNR-NVIDIA-Setup-win-x64.exe',
+            'dist/VideoNR-AMD-Setup-win-x64.exe',
+            'dist/VideoNR-NVIDIA-win64.zip',
+            'dist/VideoNR-AMD-win64.zip',
+            'dist/SHA256SUMS.txt'
+          )
+          $notes = @(
+            "### Vídeo NR Editor ($tag)",
+            "",
+            "Escolha o pacote da sua GPU (o motor de renderização já vem incluído):",
+            "",
+            "- **Instalador Windows (recomendado):** ``VideoNR-NVIDIA-Setup-win-x64.exe`` (NVIDIA RTX) ou ``VideoNR-AMD-Setup-win-x64.exe`` (AMD Radeon RX 7000 / 9000)",
+            "- **Portátil (ZIP):** ``VideoNR-NVIDIA-win64.zip`` ou ``VideoNR-AMD-win64.zip``",
+            "- **Checksums:** ``SHA256SUMS.txt``"
+          ) -join "`n"
           gh release view $tag --repo $env:GITHUB_REPOSITORY *> $null
           if ($LASTEXITCODE -eq 0) {
-            gh release upload $tag dist/VideoNR-NVIDIA-win64.zip dist/VideoNR-AMD-win64.zip --clobber --repo $env:GITHUB_REPOSITORY
+            gh release upload $tag @assets --clobber --repo $env:GITHUB_REPOSITORY
           } else {
-            gh release create $tag dist/VideoNR-NVIDIA-win64.zip dist/VideoNR-AMD-win64.zip --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title "Vídeo NR Editor ($tag)" --notes "Escolha o ZIP da sua GPU, extraia todo o conteúdo e abra VideoNR.exe. O motor de renderização já vem no ZIP."
+            gh release create $tag @assets --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title "Vídeo NR Editor ($tag)" --notes $notes
           }
           if ($LASTEXITCODE -ne 0) { throw 'Falha ao publicar a release.' }

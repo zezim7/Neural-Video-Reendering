@@ -28,11 +28,14 @@ Press `P` for the current frame, `Ctrl+Shift+P` for a screen region, or `Ctrl+V`
 
 ## Download & Quick Start
 
-1. Download the portable package for your GPU from [Releases](https://github.com/zezim7/Neural-Video-Reendering/releases/latest):
-   - `VideoNR-NVIDIA-win64.zip` — NVIDIA RTX GPUs
-   - `VideoNR-AMD-win64.zip` — AMD Radeon RX 7000 / 9000 GPUs
-2. Extract the entire archive into a writable folder.
-3. Launch `VideoNR.exe`.
+1. Download the installer or portable package for your GPU from [Releases](https://github.com/zezim7/Neural-Video-Reendering/releases/latest):
+   - **Windows Installer (recommended):**
+     - `VideoNR-NVIDIA-Setup-win-x64.exe` — NVIDIA RTX GPUs
+     - `VideoNR-AMD-Setup-win-x64.exe` — AMD Radeon RX 7000 / 9000 GPUs
+   - **Portable (ZIP):**
+     - `VideoNR-NVIDIA-win64.zip` — NVIDIA RTX GPUs
+     - `VideoNR-AMD-win64.zip` — AMD Radeon RX 7000 / 9000 GPUs
+2. Run the `.exe` installer and follow the setup wizard, or extract the portable ZIP into a writable folder and launch `VideoNR.exe`.
 
 ## Requirements & Supported GPUs
 
@@ -89,7 +92,8 @@ Press `P` for the current frame, `Ctrl+Shift+P` for a screen region, or `Ctrl+V`
 ### Prerequisites
 - [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
 - **MSVC x64** (`cl.exe`, via *Developer PowerShell for VS*) or **MinGW-w64 `g++`** with C++20 support
-- **Python 3.11+** *(only required to assemble offline portable ZIPs)*
+- **Python 3.11+** *(only required to assemble offline packages)*
+- **[Inno Setup 6](https://jrsoftware.org/isinfo.php)** *(only required to build `.exe` installers)*
 
 ### Commands
 
@@ -104,12 +108,15 @@ dotnet run --project Tests.Windows/VideoNR.WindowsTests.csproj -- --verify-packa
 # Build the editor (build/VideoNR.exe) and native adapter (build/Engine.exe)
 ./Build.ps1
 
-# Build self-contained and package portable ZIPs into dist/
+# Build self-contained and package portable ZIPs and Windows installers (.exe) into dist/
 ./Build.ps1 -SelfContained
-python scripts/package-windows.py
+python scripts/package-windows.py --vendor NVIDIA --stage-dir dist/stage
+./installer/build-installer.ps1 -Vendor NVIDIA
+python scripts/package-windows.py --vendor AMD --stage-dir dist/stage
+./installer/build-installer.ps1 -Vendor AMD
 ```
 
-A manual GitHub Actions run builds and opens both portable ZIPs on Windows. Select the release option to publish them.
+A manual GitHub Actions run builds the `.exe` installers, portable ZIPs, and `SHA256SUMS.txt`, and verifies both portable ZIPs on Windows. Select the release option to publish them.
 
 ### Repository Structure
 

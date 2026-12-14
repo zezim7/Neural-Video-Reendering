@@ -28,11 +28,14 @@
 
 ## 下载与使用
 
-1. 前往 [Releases](https://github.com/zezim7/Neural-Video-Reendering/releases/latest) 下载对应显卡的便携压缩包：
-   - `VideoNR-NVIDIA-win64.zip` — NVIDIA RTX 显卡
-   - `VideoNR-AMD-win64.zip` — AMD Radeon RX 7000 / 9000 显卡
-2. 将压缩包完整解压到可写目录。
-3. 运行 `VideoNR.exe`。
+1. 前往 [Releases](https://github.com/zezim7/Neural-Video-Reendering/releases/latest) 下载对应显卡的安装程序或便携压缩包：
+   - **Windows 安装程序（推荐）：**
+     - `VideoNR-NVIDIA-Setup-win-x64.exe` — NVIDIA RTX 显卡
+     - `VideoNR-AMD-Setup-win-x64.exe` — AMD Radeon RX 7000 / 9000 显卡
+   - **便携版（ZIP）：**
+     - `VideoNR-NVIDIA-win64.zip` — NVIDIA RTX 显卡
+     - `VideoNR-AMD-win64.zip` — AMD Radeon RX 7000 / 9000 显卡
+2. 运行 `.exe` 安装程序并按向导完成安装；若使用便携版，将压缩包完整解压到可写目录后运行 `VideoNR.exe`。
 
 ## 系统要求与支持的显卡
 
@@ -89,7 +92,8 @@
 ### 环境要求
 - [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
 - **MSVC x64**（`cl.exe`，推荐使用 *Developer PowerShell for VS*）或支持 C++20 的 **MinGW-w64 `g++`**
-- **Python 3.11+** *（仅在打包完整离线便携 ZIP 时需要）*
+- **Python 3.11+** *（仅在打包完整离线安装包时需要）*
+- **[Inno Setup 6](https://jrsoftware.org/isinfo.php)** *（仅在生成 `.exe` 安装程序时需要）*
 
 ### 命令
 
@@ -104,12 +108,15 @@ dotnet run --project Tests.Windows/VideoNR.WindowsTests.csproj -- --verify-packa
 # 编译编辑器 (build/VideoNR.exe) 与原生适配器 (build/Engine.exe)
 ./Build.ps1
 
-# 发布独立版并在 dist/ 中打包便携 ZIP
+# 发布独立版并在 dist/ 中打包便携 ZIP 与 Windows 安装程序 (.exe)
 ./Build.ps1 -SelfContained
-python scripts/package-windows.py
+python scripts/package-windows.py --vendor NVIDIA --stage-dir dist/stage
+./installer/build-installer.ps1 -Vendor NVIDIA
+python scripts/package-windows.py --vendor AMD --stage-dir dist/stage
+./installer/build-installer.ps1 -Vendor AMD
 ```
 
-手动运行 GitHub Actions 会在 Windows 上生成并打开两个便携包；勾选发布选项即可创建发行版。
+手动运行 GitHub Actions 会在 Windows 上生成 `.exe` 安装程序、便携 ZIP 与 `SHA256SUMS.txt` 并验证两个便携包；勾选发布选项即可创建发行版。
 
 ### 项目结构
 

@@ -31,7 +31,28 @@ def find_engine_root(extracted, vendor):
     raise ValueError(f"Pacote {vendor} não contém o motor Veyra {VERSION} esperado.")
 
 
-def make_package(vendor, editor, output):
+def stage_package(vendor, editor, engine, stage_root):
+    target = stage_root / vendor
+    if target.exists():
+        shutil.rmtree(target)
+    target.mkdir(parents=True, exist_ok=True)
+    for item in sorted(editor.iterdir()):
+        destination = target / item.name
+        if item.is_dir():
+            shutil.copytree(item, destination)
+        else:
+            shutil.copy2(item, destination)
+    shutil.move(str(engine), str(target / "motor"))
+    for doc in ("LICENSE.txt", "README.md", "README.pt-BR.md", "README.zh-CN.md", "DEPENDENCIAS.md"):
+        shutil.copy2(ROOT / doc, target / doc)
+    screenshots_dir = target / "docs" / "screenshots"
+    screenshots_dir.mkdir(parents=True, exist_ok=True)
+    for image in sorted((ROOT / "docs/screenshots").glob("*.png")):
+        shutil.copy2(image, screenshots_dir / image.name)
+    return target
+
+
+def make_package(vendor, editor, output, stage_dir=None):
     size, digest = PACKAGES[vendor]
     name = f"Veyra-{VERSION}-{vendor}-win64-portable.zip"
     output.mkdir(parents=True, exist_ok=True)
@@ -54,14 +75,20 @@ def make_package(vendor, editor, output):
 
         print(f"Montando {destination.name}", flush=True)
         staged = workspace / destination.name
-        with ZipFile(staged, "w", compression=ZIP_DEFLATED, compresslevel=1) as package:
-            for folder, prefix in ((editor, Path()), (engine, Path("motor"))):
-                for file in sorted(folder.rglob("*")):
-                    package.write(file, (prefix / file.relative_to(folder)).as_posix())
-            for name in ("LICENSE.txt", "README.md", "README.pt-BR.md", "README.zh-CN.md", "DEPENDENCIAS.md"):
-                package.write(ROOT / name, name)
-            for image in sorted((ROOT / "docs/screenshots").glob("*.png")):
-                package.write(image, image.relative_to(ROOT).as_posix())
+        if stage_dir is not None:
+            vendor_stage = stage_package(vendor, editor, engine, stage_dir)
+            with ZipFile(staged, "w", compression=ZIP_DEFLATED, compresslevel=1) as package:
+                for file in sorted(vendor_stage.rglob("*")):
+                    package.write(file, file.relative_to(vendor_stage).as_posix())
+        else:
+            with ZipFile(staged, "w", compression=ZIP_DEFLATED, compresslevel=1) as package:
+                for folder, prefix in ((editor, Path()), (engine, Path("motor"))):
+                    for file in sorted(folder.rglob("*")):
+                        package.write(file, (prefix / file.relative_to(folder)).as_posix())
+                for doc in ("LICENSE.txt", "README.md", "README.pt-BR.md", "README.zh-CN.md", "DEPENDENCIAS.md"):
+                    package.write(ROOT / doc, doc)
+                for image in sorted((ROOT / "docs/screenshots").glob("*.png")):
+                    package.write(image, image.relative_to(ROOT).as_posix())
         staged.replace(destination)
 
 
@@ -69,11 +96,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--editor", type=Path, default=ROOT / "build")
     parser.add_argument("--output", type=Path, default=ROOT / "dist")
+    parser.add_argument("--vendor", choices=tuple(PACKAGES), action="append", help="Empacotar apenas o(s) fabricante(s) indicado(s).")
+    parser.add_argument("--stage-dir", type=Path, default=None, help="Manter os arquivos preparados por fabricante nesta pasta para o instalador.")
     args = parser.parse_args()
     if not (args.editor / "VideoNR.exe").is_file() or not (args.editor / "Engine.exe").is_file():
         parser.error("Compile o editor e o adaptador com Build.ps1 -SelfContained antes de empacotar.")
-    for vendor in PACKAGES:
-        make_package(vendor, args.editor, args.output)
+    vendors = args.vendor or list(PACKAGES)
+    for vendor in vendors:
+        make_package(vendor, args.editor, args.output, stage_dir=args.stage_dir)
 
 
 if __name__ == "__main__":
