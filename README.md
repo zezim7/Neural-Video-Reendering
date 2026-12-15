@@ -47,6 +47,10 @@ Press `P` for the current frame, `Ctrl+Shift+P` for a screen region, or `Ctrl+V`
      - `VideoNR-AMD-win64.zip` — AMD Radeon RX 7000 / 9000 GPUs
 2. Run the `.exe` installer and follow the setup wizard, or extract the portable ZIP into a writable folder and launch `VideoNR.exe`.
 
+### Updates in the development build
+
+Select **Verificar atualizações** in the status bar to check GitHub. For an installed AMD or NVIDIA package, select **Baixar instalador**. Video NR verifies the SHA-256 checksum before offering **Fechar e instalar**. Save your edits when prompted and follow the setup wizard. For a portable copy, use **Ver no GitHub** to find the ZIP for your GPU.
+
 ## Requirements & Supported GPUs
 
 - **OS:** Windows 11 x64 with up-to-date GPU drivers.

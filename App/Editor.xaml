@@ -740,6 +740,14 @@
         <!-- Keep cancellation available regardless of the active panel. -->
         <Border Grid.Row="2" Background="{StaticResource StatusBarBg}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,1,0,0" Padding="12,0">
             <DockPanel LastChildFill="True">
+                <Button x:Name="CheckUpdatesButton" DockPanel.Dock="Right" Click="CheckUpdatesClick"
+                        Style="{StaticResource SubtleButton}" Padding="8,2" Margin="8,0,0,0"
+                        AutomationProperties.Name="Verificar atualizações" ToolTip="Consultar a última versão estável no GitHub">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE72C;" Foreground="{StaticResource Accent}" FontSize="12" Margin="0,0,7,0"/>
+                        <TextBlock x:Name="UpdateLabel" Text="Verificar atualizações" FontSize="12" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center" DockPanel.Dock="Right" Margin="18,0,2,0">
                     <Ellipse x:Name="EngineDot" Width="7" Height="7" Fill="{StaticResource StatusOk}" VerticalAlignment="Center" Margin="0,0,6,0"/>
                     <TextBlock x:Name="EngineLabel" Text="Motor NR" FontSize="11.5" Style="{StaticResource SecondaryText}" VerticalAlignment="Center"/>

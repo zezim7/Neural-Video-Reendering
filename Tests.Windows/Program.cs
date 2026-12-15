@@ -169,6 +169,7 @@ internal static class Program
             editor.Close();
             if (File.Exists(recovery)) throw new InvalidOperationException("Sobrou recuperação após fechar normalmente.");
             Console.WriteLine("Projeto, desfazer e recuperação automática verificados.");
+            UpdateChecks.Run(dir, Snapshot);
         }
         finally
         {

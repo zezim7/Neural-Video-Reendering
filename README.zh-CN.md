@@ -47,6 +47,10 @@
      - `VideoNR-AMD-win64.zip` — AMD Radeon RX 7000 / 9000 显卡
 2. 运行 `.exe` 安装程序并按向导完成安装；若使用便携版，将压缩包完整解压到可写目录后运行 `VideoNR.exe`。
 
+### 开发版的更新功能
+
+点击底部状态栏的 **Verificar atualizações** 查询 GitHub 上的最新稳定版。使用 AMD 或 NVIDIA 安装版时，选择 **Baixar instalador** 下载安装程序。Video NR 验证 SHA-256 校验和后，会显示 **Fechar e instalar**。按提示保存项目并完成安装。便携版用户可点击 **Ver no GitHub** 下载对应显卡的 ZIP 包。
+
 ## 系统要求与支持的显卡
 
 - **操作系统：** Windows 11 x64（需安装最新显卡驱动）。
