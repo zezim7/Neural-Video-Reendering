@@ -56,6 +56,11 @@ public partial class Editor
     private bool ConfirmDestination(string path, out bool overwrite)
     {
         overwrite = false;
+        if (!string.Equals(Path.GetExtension(path), ".mp4", StringComparison.OrdinalIgnoreCase))
+        {
+            Status.Text = "Use a extensão .mp4 para exportar o vídeo.";
+            return false;
+        }
         if (IsSourcePath(path))
         {
             Status.Text = "O arquivo de saída não pode sobrescrever um dos vídeos de origem.";

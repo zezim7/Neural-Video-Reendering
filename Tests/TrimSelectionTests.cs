@@ -368,7 +368,9 @@ try
         VideoFixture.EncodeStillVideo(blueImg, seg2Mp4, frameCount: 15, fps: 30);
 
         var lastConcatProgress = 0;
-        VideoConcatenator.Concatenate([seg1Mp4, seg2Mp4], mergedMp4, preferHevc: false, p => lastConcatProgress = p, CancellationToken.None);
+        System.Diagnostics.Trace.Listeners.Add(new System.Diagnostics.ConsoleTraceListener());
+        var mode = VideoConcatenator.Concatenate([seg1Mp4, seg2Mp4], mergedMp4, preferHevc: false, p => lastConcatProgress = p, CancellationToken.None);
+        AssertEqual(VideoConcatenator.Mode.Copy, mode, "Compatible H.264 cuts skip recompression");
         AssertEqual(10000, lastConcatProgress, "VideoConcatenator reaches 100%");
         AssertTrue(File.Exists(mergedMp4) && new FileInfo(mergedMp4).Length > 0, "VideoConcatenator creates non-empty output");
 
@@ -394,7 +396,8 @@ try
         var singleFrame = Path.Combine(tempDir, "one-frame.mp4");
         VideoFixture.EncodeStillVideo(redImg, singleFrame, frameCount: 1, fps: 60);
         var cutOutput = Path.Combine(tempDir, "one-frame-cut.mp4");
-        VideoConcatenator.Concatenate([singleFrame, seg2Mp4], cutOutput, false, null, CancellationToken.None);
+        var mixedMode = VideoConcatenator.Concatenate([singleFrame, seg2Mp4], cutOutput, false, null, CancellationToken.None);
+        AssertTrue(mixedMode != VideoConcatenator.Mode.Copy, "Mixed frame rates need conversion");
         AssertPixelNear(MediaFoundationFrameCodec.DecodeFrame(cutOutput, 0), 80, 60, 0, 0, 230, "First visible 60 fps frame retained");
         AssertPixelNear(MediaFoundationFrameCodec.DecodeFrame(cutOutput, 0.04), 80, 60, 230, 0, 0, "Next clip follows the short slice");
         var timestampIndex = MediaFoundationFrameCodec.ReadFrameTimes(seg2Mp4, CancellationToken.None);
@@ -620,6 +623,23 @@ try
     AssertEqual(movie, reopened.Library[0].Path, "Relative media path");
     AssertTrue(reopened.Snapshot().Segments[1].CustomNr is { NrEnabled: false } && !reopened.Tracks[1].Visible,
         "Project preserves local NR and visibility");
+    var relocated = Path.Combine(tempDir, "moved.mp4");
+    File.Move(movie, relocated);
+    try
+    {
+        var missingCancelled = false;
+        try { ProjectStore.Read(projectPath, _ => null); }
+        catch (OperationCanceledException) { missingCancelled = true; }
+        AssertTrue(missingCancelled, "Missing media can be cancelled");
+        AssertEqual(relocated, ProjectStore.Read(projectPath, _ => relocated).Snapshot().Segments[1].SourcePath,
+            "Relink all cuts using the moved file");
+        var badVersion = false;
+        try { ProjectStore.Save(projectPath, reopened with { Version = 99 }); }
+        catch (InvalidDataException) { badVersion = true; }
+        AssertTrue(badVersion && ProjectStore.Read(projectPath, _ => relocated).Version == 1,
+            "Reject an unknown project version without overwriting the valid file");
+    }
+    finally { File.Move(relocated, movie); }
     var libraryHistory = new TimelineHistory(library);
     libraryHistory.PushUndo(projectSeq, firstCut.Id);
     library.Clear();

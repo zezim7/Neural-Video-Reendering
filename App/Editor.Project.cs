@@ -91,6 +91,8 @@ public partial class Editor
     {
         try
         {
+            if (!string.Equals(Path.GetExtension(path), ".vnr", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Use a extensão .vnr para salvar a montagem.");
             if (IsSourcePath(Path.GetFullPath(path))) throw new IOException("Escolha um caminho diferente da origem.");
             var model = ProjectDocument.Capture(clips, sequence, GetGlobalNrProfile(), Model,
                 HevcRadio.IsChecked == true, EditedExportRadio.IsChecked == true ? 2 : IsBatchExportMode ? 1 : 0, Quality);
@@ -187,7 +189,15 @@ public partial class Editor
     {
         if (busy) return;
         ProjectDocument doc;
-        try { doc = ProjectStore.Read(path, LocateMissing); }
+        var relinked = false;
+        try
+        {
+            doc = ProjectStore.Read(path, missing =>
+            {
+                relinked = true;
+                return LocateMissing(missing);
+            });
+        }
         catch (OperationCanceledException) { return; }
         catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException or JsonException or NotSupportedException)
         {
@@ -234,7 +244,7 @@ public partial class Editor
             Status.Text = recovering ? "Montagem recuperada. Salve o projeto." : $"Projeto aberto • {Path.GetFileName(path)}";
         }
         finally { applyingProject = false; }
-        if (recovering) MarkChanged();
+        if (recovering || relinked) MarkChanged();
         RefreshProjectName();
     }
 

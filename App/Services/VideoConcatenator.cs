@@ -21,32 +21,39 @@ internal static class VideoConcatenator
         CancellationToken cancellationToken, bool allowOverwrite = false, int bitrateMbps = 0) =>
         Task.Run(() => Concatenate(inputPaths, outputPath, preferHevc, onProgress, cancellationToken, allowOverwrite, bitrateMbps), cancellationToken);
 
-    internal static void Concatenate(
+    internal static Mode Concatenate(
         IReadOnlyList<string> inputPaths,
         string outputPath,
         bool preferHevc,
         Action<int>? onProgress,
         CancellationToken cancellationToken, bool allowOverwrite = false, int bitrateMbps = 0)
     {
-        WriteWithFallback(inputPaths, outputPath, preferHevc, onProgress, cancellationToken, allowOverwrite, bitrateMbps, false);
+        return WriteWithFallback(inputPaths, outputPath, preferHevc, onProgress, cancellationToken, allowOverwrite, bitrateMbps, false);
     }
 
     internal static void MakeProxy(string input, string output, Action<int> progress, CancellationToken token) =>
         WriteWithFallback([input], output, false, progress, token, false, 4, true);
 
-    private enum Mode { Copy, Hardware, Software }
+    internal enum Mode { Copy, Hardware, Software }
 
-    private static void WriteWithFallback(IReadOnlyList<string> paths, string destination, bool hevc,
+    private static Mode WriteWithFallback(IReadOnlyList<string> paths, string destination, bool hevc,
         Action<int>? report, CancellationToken token, bool overwrite, int bitrate, bool proxy)
     {
+        var lastProgress = -1;
+        void Notify(int current)
+        {
+            if (current < 10000 && current - lastProgress < 10) return;
+            lastProgress = current;
+            report?.Invoke(current);
+        }
         foreach (var mode in new[] { Mode.Copy, Mode.Hardware, Mode.Software })
         {
             if (proxy && mode == Mode.Copy) continue;
             token.ThrowIfCancellationRequested();
             try
             {
-                WriteParts(paths, destination, hevc, report, token, overwrite, bitrate, proxy, mode);
-                return;
+                WriteParts(paths, destination, hevc, report == null ? null : Notify, token, overwrite, bitrate, proxy, mode);
+                return mode;
             }
             catch (Exception ex) when (mode != Mode.Software && (ex is InvalidDataException or COMException ||
                 ex is IOException { InnerException: not null }))
@@ -55,6 +62,7 @@ internal static class VideoConcatenator
                 System.Diagnostics.Trace.WriteLine($"Video NR {mode}: {ex.Message}");
             }
         }
+        throw new InvalidOperationException("Nenhum modo de exportação disponível.");
     }
 
     private static void WriteParts(IReadOnlyList<string> inputPaths, string outputPath, bool preferHevc,
@@ -141,7 +149,6 @@ internal static class VideoConcatenator
 
             var timelineOffsetHns = 0L;
             var lastWrittenVideoPts = -1L;
-
 
             for (var i = 0; i < inputPaths.Count; i++)
             {

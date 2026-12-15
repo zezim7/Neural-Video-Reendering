@@ -36,20 +36,20 @@ internal static class CompressedVideo
 
     internal static void CheckType(IMFMediaType native, IMFMediaType expected)
     {
-        // FORMAT_TYPES | FORMAT_DATA | FORMAT_USER_DATA, ignoring average bitrate metadata.
+        // Check major type, format type and format data, then compare decoder parameters.
         if (native.IsEqual(expected, out var equal) < 0 || (equal & 7) != 7 ||
             !SamePair(native, expected, MfMtFrameSize) || !SamePair(native, expected, MfMtFrameRate))
             throw new InvalidDataException("Os trechos exigem conversão.");
-        CheckHr(native.CompareItemSafeHeader(expected), "Video codec configuration");
+        if (!SameHeader(native, expected)) throw new InvalidDataException("Parâmetros do codec incompatíveis.");
     }
 
     private static bool SamePair(IMFMediaType a, IMFMediaType b, Guid key) =>
         a.GetUINT64(in key, out var left) == 0 && b.GetUINT64(in key, out var right) == 0 && left == right;
 
-    private static int CompareItemSafeHeader(this IMFMediaType a, IMFMediaType b)
+    private static bool SameHeader(IMFMediaType a, IMFMediaType b)
     {
         if (a.GetBlobSize(in SequenceHeader, out uint length) != 0 || length == 0 || length > 1024 * 1024 ||
-            b.GetBlobSize(in SequenceHeader, out uint other) != 0 || other != length) return -1;
+            b.GetBlobSize(in SequenceHeader, out uint other) != 0 || other != length) return false;
         var ptr = System.Runtime.InteropServices.Marshal.AllocHGlobal((int)length);
         try
         {
@@ -61,7 +61,7 @@ internal static class CompressedVideo
                 System.Runtime.InteropServices.Marshal.Copy(ptr, bytes, 0, bytes.Length);
                 return bytes;
             }
-            return Header(a).SequenceEqual(Header(b)) ? 0 : -1;
+            return Header(a).SequenceEqual(Header(b));
         }
         finally { System.Runtime.InteropServices.Marshal.FreeHGlobal(ptr); }
     }

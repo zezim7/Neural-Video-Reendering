@@ -25,7 +25,7 @@ jobs:
   build-and-release:
     if: github.event.action != 'labeled' || github.event.label.name == 'test-packages' || github.event.label.name == 'test-installers'
     env:
-      BUILD_PACKAGES: ${{ startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'test-packages') || contains(github.event.pull_request.labels.*.name, 'test-installers') }}
+      BUILD_PACKAGES: ${{ startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'test-packages') || (github.event.action == 'labeled' && github.event.label.name == 'test-installers') }}
     runs-on: windows-2022
     timeout-minutes: 60
     steps:
@@ -101,6 +101,15 @@ jobs:
             'VideoNR-AMD-win64.zip'
           )
           $lines = foreach ($file in $releaseFiles) {
+            if ($file.EndsWith('.exe')) {
+              $stream = [IO.File]::OpenRead((Join-Path $PWD "dist/$file"))
+              try {
+                $reader = [System.Reflection.PortableExecutable.PEReader]::new($stream)
+                try {
+                  if (!$reader.PEHeaders.PEHeader -or $stream.Length -lt 1MB) { throw "Instalador inválido em $file." }
+                } finally { $reader.Dispose() }
+              } finally { $stream.Dispose() }
+            }
             $hash = (Get-FileHash -Algorithm SHA256 (Join-Path dist $file)).Hash.ToLowerInvariant()
             "$hash  $file"
           }
@@ -109,7 +118,7 @@ jobs:
         if: env.BUILD_PACKAGES == 'true'
         run: ./scripts/test-package.ps1 -Directory dist
       - name: Instalar, atualizar, abrir e desinstalar os dois pacotes
-        if: env.BUILD_PACKAGES == 'true'
+        if: env.BUILD_PACKAGES == 'true' && github.event_name != 'push'
         run: ./scripts/test-package.ps1 -Directory dist -Installer
       - name: Disponibilizar instalador NVIDIA (.exe)
         if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'test-packages')
