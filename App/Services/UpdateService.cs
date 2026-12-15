@@ -184,7 +184,9 @@ internal sealed class UpdateService
             if (total > limit) throw new InvalidDataException("O download excedeu o tamanho esperado.");
             await output.WriteAsync(buffer.AsMemory(0, read), ct).ConfigureAwait(false);
             int percent = (int)(100 * total / limit);
-            if (percent != last) progress?.Report(last = percent);
+            if (percent == last) continue;
+            last = percent;
+            progress?.Report(percent);
         }
         return total;
     }
@@ -201,7 +203,9 @@ internal sealed class UpdateService
         timeout.CancelAfter(TimeSpan.FromMinutes(45));
         var token = timeout.Token;
         var manifest = await ReadSmallAsync(release.Download(sums), SumsLimit, token).ConfigureAwait(false);
-        if (manifest.Length != sums.Size) throw new InvalidDataException("Arquivo de verificação incompleto.");
+        if (manifest.Length != sums.Size || (sums.Digest != null && !string.Equals(sums.Digest,
+            "sha256:" + Convert.ToHexString(SHA256.HashData(manifest)), StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidDataException("O arquivo de verificação não confere com a publicação no GitHub.");
         var expected = ExpectedHash(Encoding.UTF8.GetString(manifest), setup);
 
         using var response = await OpenAsync(release.Download(setup), token).ConfigureAwait(false);
@@ -209,9 +213,10 @@ internal sealed class UpdateService
             throw new InvalidDataException("O tamanho do instalador não confere.");
         await using var input = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
         var path = VerifiedInstaller.NewPath(root);
+        var output = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, true);
         try
         {
-            await using (var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, true))
+            await using (var file = output)
             {
                 if (await CopyLimitedAsync(input, file, setup.Size, progress, token).ConfigureAwait(false) != setup.Size)
                     throw new InvalidDataException("Download incompleto. Tente novamente.");

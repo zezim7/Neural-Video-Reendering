@@ -64,7 +64,7 @@ internal partial class UpdateWindow : Window
                 if (!release.IsNewerThan(UpdateService.CurrentVersion))
                 {
                     editor.UpdateLabel.Text = "Verificar atualizações";
-                    ShowResult("Video NR está atualizado", $"Versão estável mais recente no GitHub: {release.Version}.");
+                    ShowResult("Video NR está atualizado", $"A versão estável mais recente no GitHub é a {release.Version}.");
                     return;
                 }
                 editor.UpdateLabel.Text = $"Atualização {release.Version}";
@@ -74,7 +74,8 @@ internal partial class UpdateWindow : Window
                     ShowResult(title, "Abra a página da versão e escolha o pacote da sua GPU. Se usa a versão portátil, escolha o ZIP.");
                     return;
                 }
-                ShowResult(title, $"{setup.Name}\n{setup.Size / 1_000_000d:N0} MB   ·   O editor pode continuar aberto durante o download.",
+                var size = setup.Size < 1_000_000 ? "Menos de 1 MB" : $"{setup.Size / 1_000_000d:N0} MB";
+                ShowResult(title, $"{setup.Name}\n{size}   ·   Você pode editar durante o download.",
                     "Baixar instalador");
                 return;
             }
@@ -92,7 +93,7 @@ internal partial class UpdateWindow : Window
             var verified = await service.DownloadAsync(release!, VerifiedInstaller.Root, progress, token);
             if (token.IsCancellationRequested) { verified.Dispose(); return; }
             installer = verified;
-            ShowResult($"Versão {release!.Version} pronta", "SHA-256 confirmado. O editor vai pedir para salvar alterações antes de abrir o instalador.",
+            ShowResult($"Versão {release!.Version} pronta", "SHA-256 confirmado. Salve as alterações se o editor solicitar. O instalador abrirá depois que o editor fechar.",
                 "Fechar e instalar");
         }
         catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or IOException
@@ -139,7 +140,7 @@ internal partial class UpdateWindow : Window
         }
         catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
         {
-            Detail.Text = $"Abra no navegador: {release?.Page ?? UpdateService.Releases}";
+            Detail.Text = $"Abra {release?.Page ?? UpdateService.Releases} no navegador.";
         }
     }
 

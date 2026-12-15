@@ -56,7 +56,8 @@ internal static class UpdateChecks
         var folder = Path.Combine(root, "update-tests");
         Task.Run(() => RunServiceTests(folder)).GetAwaiter().GetResult();
 
-        var stub = new Stub(_ => Ok(Release("v" + UpdateService.CurrentVersion)));
+        var tag = "v" + UpdateService.CurrentVersion;
+        var stub = new Stub(_ => Ok(Release(tag)));
         using var client = new HttpClient(stub);
         var editor = new Editor(Path.Combine(root, "updates.json"))
         {
@@ -74,6 +75,14 @@ internal static class UpdateChecks
             "A consulta não pode duplicar janelas ou instalar a versão atual.");
         snapshot(window, "update-check.png", null);
         window.Close();
+        tag = Tag;
+        editor.CheckUpdatesButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        editor.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+        var available = editor.OwnedWindows.OfType<UpdateWindow>().Single();
+        Check(stub.Calls == 2 && available.Primary.IsVisible && available.Detail.Text.Contains(Amd)
+            && available.Primary.Content?.ToString() == "Baixar instalador", "Aguardar confirmação antes de baixar.");
+        snapshot(available, "update-available-test.png", null);
+        available.Close();
         editor.Close();
         Console.WriteLine("Atualização manual, pacotes AMD e NVIDIA, integridade e janela de atualização verificados.");
     }
@@ -90,6 +99,7 @@ internal static class UpdateChecks
         Check(UpdateService.InstalledVendor(root) == "AMD", "Escolher o fornecedor do pacote instalado.");
 
         var bytes = Payload;
+        int installerRequests = 0;
         var redirect = "release-assets.githubusercontent.com";
         using var http = new HttpClient(new Stub(uri =>
         {
@@ -97,7 +107,10 @@ internal static class UpdateChecks
             if (uri.AbsolutePath.EndsWith("/releases")) return Ok($"[{Release("v101.0.0", true)},{Release(Tag)}]");
             if (uri.AbsolutePath.EndsWith("/SHA256SUMS.txt")) return Ok(Manifest);
             if (uri.Host == "github.com" && uri.AbsolutePath.EndsWith("/" + Amd))
+            {
+                installerRequests++;
                 return new HttpResponseMessage(HttpStatusCode.Redirect) { Headers = { Location = new Uri($"https://{redirect}/asset") } };
+            }
             Check(uri.Host == "release-assets.githubusercontent.com", "Redirecionamento inesperado.");
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) };
         }));
@@ -120,6 +133,14 @@ internal static class UpdateChecks
         Check(Parse(Release(Tag).Replace("github.com", "example.invalid"), "AMD")?.Installer == null,
             "Não aceitar ativos de outros sites.");
         var stage = Path.Combine(root, "Updates");
+        var wrongDigest = release with { Installer = release.Installer! with { Digest = "sha256:" + new string('0', 64) } };
+        try
+        {
+            using var invalid = await amd.DownloadAsync(wrongDigest, root, null, default);
+            throw new InvalidOperationException("Digest divergente aceito.");
+        }
+        catch (InvalidDataException) { }
+        Check(installerRequests == 0, "Não iniciar o download sem confirmar o SHA-256.");
         using (var file = await amd.DownloadAsync(release, root, null, default))
         {
             var path = Directory.GetFiles(stage).Single();

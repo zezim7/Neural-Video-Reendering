@@ -5,7 +5,7 @@
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="NoResize"
         Width="500" SizeToContent="Height" Background="{StaticResource ChromeBg}"
         FontFamily="{StaticResource UiFont}" FontSize="13" Foreground="{StaticResource TextPrimary}">
-    <Grid UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+    <Grid Background="{StaticResource ChromeBg}" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
