@@ -570,8 +570,17 @@ try
         var repeated = Path.Combine(tempDir, "many-cuts.mp4");
         var thirty = Enumerable.Range(0, 30).Select(i => i % 2 == 0 ? seg1Mp4 : segAvMp4).ToArray();
         VideoConcatenator.Concatenate(thirty, repeated, false, null, CancellationToken.None);
+        var offsets = new List<double>();
         foreach (var mark in new[] { 0, 7, 14 })
-            AssertNear(mark + .65, AudioFixture.FindToneOnset(repeated, mark + .25), $"Audio marker after {mark} seconds", .070);
+        {
+            var heard = AudioFixture.FindToneOnset(repeated, mark + .25);
+            offsets.Add(heard - (mark + .65));
+            Console.WriteLine($"A/V marker {mark + .65:F2}s, tone {heard:F5}s");
+            AssertNear(mark + .65, heard, $"Audio marker after {mark} seconds", .070);
+            AssertPixelNear(MediaFoundationFrameCodec.DecodeFrame(repeated, mark + .65), 80, 60, 0, 220, 0,
+                "Tone is on the intended green clip");
+        }
+        AssertTrue(offsets.Max() - offsets.Min() < .022, "Accumulated drift stays under one AAC block");
         AssertNear(15, MediaFoundationFrameCodec.TryGetDuration(repeated) ?? 0, "Thirty half-second cuts", .09);
         var mixedProbe = MediaFoundationFrameCodec.TryProbe(mergedMixedMp4);
         var onset = AudioFixture.FindToneOnset(mergedMixedMp4);

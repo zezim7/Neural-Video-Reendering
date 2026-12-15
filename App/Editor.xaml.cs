@@ -207,8 +207,11 @@ public partial class Editor : Window
     {
         if (syncingNrUi || e.PropertyName is not (nameof(NrLayer.Enabled) or nameof(NrLayer.ResolutionIndex)
             or nameof(NrLayer.Intensity) or nameof(NrLayer.Tone) or nameof(NrLayer.Structure))) return;
+        bool discrete = e.PropertyName is nameof(NrLayer.Enabled) or nameof(NrLayer.ResolutionIndex);
+        if (discrete) EndGesture();
         RecordNrEdit();
         CommitCurrentNrScopeState();
+        if (discrete) EndGesture();
         if (e.PropertyName == nameof(NrLayer.Enabled))
             UpdateControls();
     }
@@ -308,6 +311,7 @@ public partial class Editor : Window
     private void NrScopeChanged(object sender, RoutedEventArgs e)
     {
         if (!IsLoaded || syncingNrUi || applyingProject) return;
+        EndGesture();
         CommitCurrentNrScopeState();
         editingSegmentScope = SegmentScopeRadio.IsChecked == true;
         if (editingSegmentScope && SelectedSegment is null && sequence.Count > 0)
@@ -1014,7 +1018,9 @@ public partial class Editor : Window
 
     private void ToggleNr(object sender, RoutedEventArgs e)
     {
+        EndGesture();
         RecordNrEdit();
+        EndGesture();
         CommitCurrentNrScopeState();
         UpdateControls();
     }

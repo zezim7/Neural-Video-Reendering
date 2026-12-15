@@ -73,6 +73,13 @@ internal static class Program
             editor.LoadProject(project);
             if (editor.Queue.Items.Count != 1 || editor.ExportButton.Content?.ToString() != "Exportar trechos (2)")
                 throw new InvalidOperationException("O projeto não restaurou as duas faixas.");
+            var control = editor.LayerCards.Items.Cast<NrLayer>().Single();
+            var previous = control.Intensity;
+            control.Intensity = .45;
+            control.Intensity = .34;
+            editor.UndoButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            if (editor.LayerCards.Items.Cast<NrLayer>().Single().Intensity != previous)
+                throw new InvalidOperationException("O ajuste contínuo de NR deve ser desfeito em uma ação.");
             var second = Path.Combine(dir, "Segunda mídia.mp4");
             File.Copy(source, second);
             editor.AddPaths([second], true, targetTrackIndex: 0);

@@ -18,6 +18,16 @@ Arraste vídeos da biblioteca para as faixas. O trecho ativo da faixa visível m
 
 O perfil global aceita até quatro camadas, cada uma com resolução interna, intensidade, tom e estrutura. Selecione um trecho e ative seu perfil próprio para ajustar apenas aquele segmento. No pacote AMD, a resolução interna chega a 1080p, inclusive nas opções Nativa e 1440p. Esse limite se refere ao processamento neural.
 
+## Projetos e prévia na versão em desenvolvimento
+
+Esses recursos estão na `main` e ainda não fazem parte da v1.4.0.
+
+- **Projeto** salva a montagem em `.vnr`. O arquivo guarda caminhos, faixas, cortes, perfis NR e opções de exportação. Mantenha os vídeos originais. Se mover um arquivo, indique o novo local ao reabrir e salve o projeto.
+- Depois de uma alteração, o editor agenda uma cópia de recuperação para dali a três segundos. Após uma interrupção, abra o editor sem argumentos para recuperar a montagem. Desfazer também restaura a biblioteca após limpar ou remover vídeos.
+- **Prévia NR** renderiza até três segundos a partir da agulha, até o fim do trecho visível. Em **Projeto**, ative as formas de onda ou crie um proxy temporário de até 1280 × 720 para o clipe selecionado. A exportação usa os originais.
+- O editor sugere um modelo a partir da GPU detectada e dos motores disponíveis. Confira a seleção antes de renderizar. Escolha a taxa automática ou uma das opções de 6 a 200 Mbps. A estimativa de tamanho com taxa fixa exclui o áudio. O tempo restante é estimado durante a exportação.
+- Para trocar entre AMD e NVIDIA, desinstale o pacote anterior antes de usar a mesma pasta.
+
 ## Print de vídeo ou imagem
 
 Use `P` para o quadro atual, `Ctrl+Shift+P` para uma região da tela ou `Ctrl+V` para a área de transferência. Também é possível abrir uma imagem. A navegação quadro a quadro usa os timestamps de apresentação disponíveis no Windows, inclusive em vídeos de taxa variável.
@@ -68,6 +78,9 @@ Na comparação, **Sem NR** e **NR** passam pelo mesmo motor e pela mesma codifi
 | `Ctrl` + `Shift` + `P` | Capturar tela e aplicar NR |
 | `Ctrl` + `V` | Colar imagem da área de transferência para NR |
 | `Ctrl` + `O` | Abrir vídeos |
+| `Ctrl+Shift+O` | Abrir projeto |
+| `Ctrl+S` | Salvar projeto |
+| `Ctrl+Shift+S` | Salvar projeto como |
 | `C` / `S` | Cortar na agulha |
 | `Ctrl+D` / `E` | Duplicar / ativar ou desativar o trecho selecionado |
 | `G` / `F` | Fechar espaços nas faixas desbloqueadas / ajustar o zoom da timeline |
@@ -116,7 +129,7 @@ python scripts/package-windows.py --vendor AMD --stage-dir dist/stage
 ./installer/build-installer.ps1 -Vendor AMD
 ```
 
-Em GitHub Actions, uma execução manual gera os instaladores `.exe`, os ZIPs portáteis e o `SHA256SUMS.txt`, além de abrir os dois ZIPs no Windows. A publicação de uma release requer marcar a opção correspondente.
+No GitHub Actions, as tags `v*` geram os pacotes NVIDIA e AMD em paralelo, verificam os executáveis, calculam os hashes e abrem os dois ZIPs antes da publicação. O disparo manual também testa instalação, reparo, troca de fabricante e desinstalação. Para testar os instaladores em um pull request sem enviar os pacotes como artefatos, adicione a etiqueta `test-installers` ao commit que deseja verificar. Remova e adicione novamente a etiqueta para repetir o teste.
 
 ### Estrutura do repositório
 
@@ -132,6 +145,8 @@ Em GitHub Actions, uma execução manual gera os instaladores `.exe`, os ZIPs po
 │   ├── Editor.xaml.cs          # Barra de título, fila, predefinições e atalhos
 │   ├── Editor.Playback.cs      # Player, régua de tempo, corte, scrub e passo por timestamp
 │   ├── Editor.Export.cs        # Exportação em lote e fluxo de Print NR
+│   ├── Editor.Project.cs       # Projetos e recuperação
+│   ├── Editor.Preview.cs       # Prévia NR, proxies e formas de onda
 │   ├── PrintPreviewWindow.*    # Comparador antes/depois e inspeção 1:1 com pan/zoom
 │   └── ScreenCaptureOverlay.*  # Overlay multi-monitor para captura de tela
 ├── Engine.cpp                  # Adaptador nativo C++20 (suporta --max-frames)

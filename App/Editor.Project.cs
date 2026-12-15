@@ -2,6 +2,7 @@ using System.IO;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Threading;
+using System.Windows.Controls.Primitives;
 using Microsoft.Win32;
 using VideoNR.Models;
 using VideoNR.Services;
@@ -13,7 +14,7 @@ public partial class Editor
     private const string ProjectFilter = "Projeto Video NR|*.vnr";
     private string? projectFile;
     private bool projectDirty, applyingProject;
-    private bool nrGesture;
+    private bool nrGesture, draggingSlider;
     private readonly DispatcherTimer recoveryTimer = new() { Interval = TimeSpan.FromSeconds(3) };
     private readonly DispatcherTimer gestureTimer = new() { Interval = TimeSpan.FromMilliseconds(450) };
     private readonly string recoveryFile;
@@ -30,6 +31,10 @@ public partial class Editor
         QualityPicker.SelectedIndex = Math.Max(0, Array.IndexOf(ExportQuality.Choices, saved.BitrateMbps));
         history.Changed += () => { EndGesture(); MarkChanged(); };
         gestureTimer.Tick += (_, _) => EndGesture();
+        LayerCards.AddHandler(Thumb.DragStartedEvent,
+            new DragStartedEventHandler((_, _) => { EndGesture(); draggingSlider = true; }), true);
+        LayerCards.AddHandler(Thumb.DragCompletedEvent,
+            new DragCompletedEventHandler((_, _) => { draggingSlider = false; EndGesture(); }), true);
         recoveryTimer.Tick += (_, _) =>
         {
             recoveryTimer.Stop();
@@ -54,7 +59,7 @@ public partial class Editor
         if (!nrGesture) history.PushUndo(sequence, selectedSegmentId);
         nrGesture = true;
         gestureTimer.Stop();
-        gestureTimer.Start();
+        if (!draggingSlider) gestureTimer.Start();
         UndoButton.IsEnabled = !busy;
         RedoButton.IsEnabled = false;
         MarkChanged();
