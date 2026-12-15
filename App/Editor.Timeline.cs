@@ -872,6 +872,13 @@ public partial class Editor
         }
     };
 
+    private static string RulerTime(double seconds, double step)
+    {
+        var clock = TrimSelection.Format(seconds, step < 1);
+        if (clock.StartsWith("00:", StringComparison.Ordinal)) clock = clock[3..];
+        return step < 1 ? clock.TrimEnd('0').TrimEnd('.', ',') : clock;
+    }
+
     private void DrawRuler(double spanSeconds)
     {
         RulerTicksLayer.Children.Clear();
@@ -915,11 +922,11 @@ public partial class Editor
             Canvas.SetBottom(tick, 0);
             RulerTicksLayer.Children.Add(tick);
 
-            if (isMajor && x + 56 <= RulerCanvas.Width)
+            if (isMajor && x >= scrollX && x + 58 <= scrollX + viewportW)
             {
                 var label = new TextBlock
                 {
-                    Text = TrimSelection.Format(t, step < 1),
+                    Text = RulerTime(t, step),
                     FontFamily = monoFont,
                     FontSize = 11,
                     Foreground = labelBrush

@@ -101,6 +101,10 @@ internal static class Program
             Snapshot(editor, "editor-compact.png");
             if (!editor.QueuePane.IsVisible || editor.TimelineDeck.ActualWidth < root.ActualWidth - 1)
                 throw new InvalidOperationException("A biblioteca não deve encurtar a montagem.");
+            var sampleLeft = editor.SampleButton.TranslatePoint(new Point(0, 0), editor.MonitorPane).X;
+            var stepRight = editor.StepForwardFrameButton.TranslatePoint(new Point(editor.StepForwardFrameButton.ActualWidth, 0), editor.MonitorPane).X;
+            if (sampleLeft < stepRight || editor.TimeLabel.ActualWidth < editor.TimeLabel.DesiredSize.Width)
+                throw new InvalidOperationException("Os comandos e o tempo devem caber na janela compacta.");
             root.Width = 1440;
             root.Height = 900;
             layer.Expanded = false;

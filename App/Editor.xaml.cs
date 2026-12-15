@@ -144,6 +144,7 @@ public partial class Editor : Window
         ConfigureProject(saved);
         RefreshProjectName();
         VideoTagText.TextTrimming = TextTrimming.CharacterEllipsis;
+        VideoTag.SetBinding(ToolTipProperty, new System.Windows.Data.Binding(nameof(TextBlock.Text)) { Source = VideoTagText });
         if (layers.Count == 1) layers[0].Expanded = true;
 
         RebuildCustomPresetsUi();
@@ -578,35 +579,18 @@ public partial class Editor : Window
 
     private void UpdateHeaderClipInfo()
     {
-        if (sequence.Count > 0)
-        {
-            var segCount = sequence.Count;
-            var activeCount = sequence.EnabledCount;
-            var activeLabel = activeCount == segCount
-                ? $"{segCount} {(segCount == 1 ? "clipe" : "clipes")}"
-                : $"{activeCount}/{segCount} clipes ativos";
-            var totalStr = TrimSelection.Format(sequence.ActiveDuration);
-            var slice = sequence.LocateCompositionAt(timelinePosition);
-            if (slice is { } s)
-                HeaderClipInfo.Text = $"Sequência ({sequence.TrackCount} faixas) · {activeLabel} · {totalStr}  —  V{s.Segment.TrackIndex + 1}: {s.Segment.SourceName}";
-            else
-                HeaderClipInfo.Text = $"Sequência ({sequence.TrackCount} faixas) · {activeLabel} · {totalStr}";
-            return;
-        }
-
-        if (clip is null)
+        var source = sequence.LocateCompositionAt(timelinePosition)?.Segment.SourcePath;
+        var current = sequence.IsEmpty ? clip : source == null ? null : FindClipByPath(source);
+        if (current is null)
         {
             HeaderClipInfo.Text = "";
             return;
         }
 
-        var parts = new List<string>(4) { clip.Name };
-        var w = clip.VideoWidth > 0 ? clip.VideoWidth : Player.NaturalVideoWidth;
-        var h2 = clip.VideoHeight > 0 ? clip.VideoHeight : Player.NaturalVideoHeight;
-        if (w > 0 && h2 > 0) parts.Add($"{w}×{h2}");
-        if (!string.IsNullOrEmpty(clip.FrameRateBadge)) parts.Add(clip.FrameRateBadge);
-        if (clip.Duration > 0) parts.Add(TrimSelection.Format(clip.Duration));
-        HeaderClipInfo.Text = string.Join(" · ", parts);
+        var metadata = current.MetadataBadge;
+        if (current.Duration > 0)
+            metadata += (metadata.Length > 0 ? " · " : "") + $"Fonte {TrimSelection.Format(current.Duration)}";
+        HeaderClipInfo.Text = metadata;
     }
 
     private void UpdateVideoTag()

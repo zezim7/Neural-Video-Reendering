@@ -128,20 +128,20 @@
                         </StackPanel>
                     </Button>
                 </StackPanel>
-                    <Button x:Name="ScreenPrintButton" AutomationProperties.Name="Capturar tela" Style="{StaticResource TitleBarButton}" Click="ScreenPrintClick"
-                            Margin="0,0,2,0" ToolTip="Capturar tela e aplicar NR (Ctrl+Shift+P)">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE7A8;" FontSize="12" Margin="0,0,6,0"/>
-                            <TextBlock Text="Capturar" VerticalAlignment="Center" Visibility="{Binding Visibility, ElementName=StartScreen}"/>
-                        </StackPanel>
-                    </Button>
-                    <Button x:Name="ImagePrintButton" AutomationProperties.Name="Abrir imagem" Style="{StaticResource TitleBarButton}" Click="ImagePrintClick"
-                            ToolTip="Abrir imagem (PNG/JPG/BMP) ou colar (Ctrl+V) e aplicar NR">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Style="{StaticResource IconGlyph}" Text="&#xEB9F;" FontSize="12" Margin="0,0,6,0"/>
-                            <TextBlock Text="Imagem" VerticalAlignment="Center" Visibility="{Binding Visibility, ElementName=StartScreen}"/>
-                        </StackPanel>
-                    </Button>
+                <Button x:Name="ScreenPrintButton" AutomationProperties.Name="Capturar tela" Style="{StaticResource TitleBarButton}" Click="ScreenPrintClick"
+                        Margin="0,0,2,0" ToolTip="Capturar tela e aplicar NR (Ctrl+Shift+P)">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE7A8;" FontSize="12" Margin="0,0,6,0"/>
+                        <TextBlock Text="Capturar" VerticalAlignment="Center" Visibility="{Binding Visibility, ElementName=StartScreen}"/>
+                    </StackPanel>
+                </Button>
+                <Button x:Name="ImagePrintButton" AutomationProperties.Name="Abrir imagem" Style="{StaticResource TitleBarButton}" Click="ImagePrintClick"
+                        ToolTip="Abrir imagem (PNG/JPG/BMP) ou colar (Ctrl+V) e aplicar NR">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource IconGlyph}" Text="&#xEB9F;" FontSize="12" Margin="0,0,6,0"/>
+                        <TextBlock Text="Imagem" VerticalAlignment="Center" Visibility="{Binding Visibility, ElementName=StartScreen}"/>
+                    </StackPanel>
+                </Button>
             </StackPanel>
             <TextBlock x:Name="ProjectTitle" Grid.Column="1" FontSize="13.5" MaxWidth="185" FontWeight="SemiBold"
                        TextTrimming="CharacterEllipsis" VerticalAlignment="Center" HorizontalAlignment="Center"
@@ -284,19 +284,24 @@
             <GridSplitter x:Name="QueueSplitter" Grid.Column="1" Width="5" Style="{StaticResource HairlineSplitter}" ResizeDirection="Columns"/>
 
             <!-- Preview -->
-            <Grid Grid.Column="2" Background="{StaticResource ChromeBg}">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="*"/>
-                    <RowDefinition Height="48"/>
-                </Grid.RowDefinitions>
-                <Border Background="{StaticResource ViewportBg}" ClipToBounds="True" MouseLeftButtonUp="PreviewClick">
-                    <Grid>
+            <Border Grid.Column="2" Background="{StaticResource ChromeBg}" ClipToBounds="True">
+                <Grid x:Name="MonitorPane">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="48"/>
+                    </Grid.RowDefinitions>
+                    <!-- The video occupies the first row, the NR preview command stays in the transport bar. -->
+                        <Border Background="{StaticResource ViewportBg}"/>
                         <MediaElement x:Name="Player" LoadedBehavior="Manual" UnloadedBehavior="Close" Stretch="Uniform" ScrubbingEnabled="True"
                                       MediaOpened="MediaReady" MediaFailed="MediaFailure" MediaEnded="MediaFinished"/>
 
                         <MediaElement x:Name="SamplePlayer" LoadedBehavior="Manual" UnloadedBehavior="Close" Stretch="Uniform"
                                       Visibility="Collapsed" MediaEnded="SampleEnded" MediaFailed="SampleFailed" Panel.ZIndex="2"/>
-                        <Viewbox Stretch="Uniform" StretchDirection="DownOnly" Margin="16" MaxWidth="450" MaxHeight="260">
+                        <Button x:Name="SampleButton" Content="Prévia NR" HorizontalAlignment="Right" VerticalAlignment="Top"
+                                Grid.Row="1" Margin="0,9,76,0" Padding="6,4" Height="30" FontSize="12" Panel.ZIndex="3" Click="SampleClick"
+                                ToolTip="Renderizar até 3 segundos da montagem com o NR deste trecho"/>
+                        <Border Background="Transparent" MouseLeftButtonUp="PreviewClick" Panel.ZIndex="2"/>
+                        <Viewbox Panel.ZIndex="3" Stretch="Uniform" StretchDirection="DownOnly" Margin="16" MaxWidth="450" MaxHeight="260">
                             <StackPanel x:Name="VideoPlaceholder" Width="410" HorizontalAlignment="Center" VerticalAlignment="Center">
                                 <TextBlock x:Name="VideoMessage" Text="Comece com um vídeo" FontSize="21" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap"/>
                                 <TextBlock x:Name="VideoSubMessage" Text="Solte um vídeo aqui ou escolha um arquivo no computador." Style="{StaticResource SecondaryText}"
@@ -313,60 +318,54 @@
                             </StackPanel>
                         </Viewbox>
 
-                    </Grid>
-                </Border>
-
-                <Grid Grid.Row="1" Margin="9,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-                    <StackPanel VerticalAlignment="Center" Margin="6,0,4,0">
-                        <TextBlock x:Name="TimeLabel" Text="00:00:00.000" Foreground="{StaticResource Accent}" Style="{StaticResource MonoText}" FontSize="15"/>
-                        <Border x:Name="VideoTag" Visibility="Collapsed" Margin="0,1,0,0">
+                    <Grid Grid.Row="1" Margin="4,0,9,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Border x:Name="VideoTag" Visibility="Collapsed" Background="{StaticResource OverlayBg}" BorderBrush="{StaticResource BorderControl}"
+                                BorderThickness="1" Padding="8,3" CornerRadius="3" Margin="10" HorizontalAlignment="Left" VerticalAlignment="Top">
                             <TextBlock x:Name="VideoTagText" Text="Original" FontSize="11" Style="{StaticResource SecondaryText}"/>
                         </Border>
-                    </StackPanel>
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Button x:Name="StepBackFrameButton" Style="{StaticResource TransportButton}" Click="StepBackFrameClick" ToolTip="Quadro anterior (,)" AutomationProperties.Name="Quadro anterior">
-                            <Path Fill="{StaticResource TextSecondary}" Data="M1,1 H3 V14 H1 Z M5,7.5 L14,1 V14 Z"/>
-                        </Button>
-                        <Button x:Name="PlayButton" Style="{StaticResource TransportButton}" Click="PlayClick" Margin="5,0" ToolTip="Reproduzir ou pausar (Espaço)"
-                                AutomationProperties.Name="{Binding Text, ElementName=PlayLabel}">
-                            <Grid Width="20" Height="19">
-                                <Path Fill="{StaticResource TextPrimary}" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                    <Path.Style>
-                                        <Style TargetType="Path">
-                                            <Setter Property="Data" Value="M3,1 L17,9 L3,17 Z"/>
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding Text, ElementName=PlayIcon}" Value="&#xE769;">
-                                                    <Setter Property="Data" Value="M3,1 H8 V17 H3 Z M12,1 H17 V17 H12 Z"/>
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Path.Style>
-                                </Path>
-                                <TextBlock Visibility="Collapsed" x:Name="PlayIcon" Style="{StaticResource IconGlyph}" Text="&#xE768;" FontSize="17" FontWeight="Bold"/>
-                                <TextBlock x:Name="PlayLabel" Text="Reproduzir" Visibility="Collapsed"/>
-                            </Grid>
-                        </Button>
-                        <Button x:Name="StepForwardFrameButton" Style="{StaticResource TransportButton}" Click="StepForwardFrameClick" ToolTip="Próximo quadro (.)" AutomationProperties.Name="Próximo quadro">
-                            <Path Fill="{StaticResource TextSecondary}" Data="M12,1 H14 V14 H12 Z M10,7.5 L1,1 V14 Z"/>
-                        </Button>
-                    </StackPanel>
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
-                        <Button x:Name="SampleButton" Content="Prévia NR" Padding="7,5" Margin="0,0,3,0" Click="SampleClick" FontSize="12"
-                                ToolTip="Renderizar até 3 segundos da montagem com o NR deste trecho"/>
-                        <Button x:Name="MuteButton" Style="{StaticResource TransportButton}" Click="MuteClick" ToolTip="Silenciar ou ativar áudio (M)" AutomationProperties.Name="Alternar som">
-                            <TextBlock x:Name="MuteIcon" Style="{StaticResource IconGlyph}" Text="&#xE767;" FontSize="14"/>
-                        </Button>
-                        <Button x:Name="FramePrintButton" Style="{StaticResource TransportButton}" Click="FramePrintClick" ToolTip="Capturar quadro com NR (P)" AutomationProperties.Name="Capturar quadro com NR">
-                            <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE722;" FontSize="15"/>
-                        </Button>
-                    </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button x:Name="StepBackFrameButton" Style="{StaticResource TransportButton}" Click="StepBackFrameClick" ToolTip="Quadro anterior (,)" AutomationProperties.Name="Quadro anterior">
+                                <Path Fill="{StaticResource TextSecondary}" Data="M1,1 H3 V14 H1 Z M5,7.5 L14,1 V14 Z"/>
+                            </Button>
+                            <Button x:Name="PlayButton" Style="{StaticResource TransportButton}" Click="PlayClick" Margin="5,0" ToolTip="Reproduzir ou pausar (Espaço)"
+                                    AutomationProperties.Name="{Binding Text, ElementName=PlayLabel}">
+                                <Grid Width="20" Height="19">
+                                    <Path Fill="{StaticResource TextPrimary}" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <Path.Style>
+                                            <Style TargetType="Path">
+                                                <Setter Property="Data" Value="M3,1 L17,9 L3,17 Z"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Text, ElementName=PlayIcon}" Value="&#xE769;">
+                                                        <Setter Property="Data" Value="M3,1 H8 V17 H3 Z M12,1 H17 V17 H12 Z"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Path.Style>
+                                    </Path>
+                                    <TextBlock Visibility="Collapsed" x:Name="PlayIcon" Style="{StaticResource IconGlyph}" Text="&#xE768;" FontSize="17" FontWeight="Bold"/>
+                                    <TextBlock x:Name="PlayLabel" Text="Reproduzir" Visibility="Collapsed"/>
+                                </Grid>
+                            </Button>
+                            <Button x:Name="StepForwardFrameButton" Style="{StaticResource TransportButton}" Click="StepForwardFrameClick" ToolTip="Próximo quadro (.)" AutomationProperties.Name="Próximo quadro">
+                                <Path Fill="{StaticResource TextSecondary}" Data="M12,1 H14 V14 H12 Z M10,7.5 L1,1 V14 Z"/>
+                            </Button>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
+                            <Button x:Name="MuteButton" Style="{StaticResource TransportButton}" Click="MuteClick" ToolTip="Silenciar ou ativar áudio (M)" AutomationProperties.Name="Alternar som">
+                                <TextBlock x:Name="MuteIcon" Style="{StaticResource IconGlyph}" Text="&#xE767;" FontSize="14"/>
+                            </Button>
+                            <Button x:Name="FramePrintButton" Style="{StaticResource TransportButton}" Click="FramePrintClick" ToolTip="Capturar quadro com NR (P)" AutomationProperties.Name="Capturar quadro com NR">
+                                <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE722;" FontSize="15"/>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
                 </Grid>
-            </Grid>
+            </Border>
 
             <GridSplitter Grid.Row="1" Grid.ColumnSpan="5" Style="{StaticResource HorizontalHairlineSplitter}" ResizeDirection="Rows"/>
 
@@ -399,7 +398,8 @@
                             </Button>
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="Montagem" Width="80" Style="{StaticResource PanelTitle}" Margin="1,0,6,0"/>
+                            <TextBlock x:Name="TimeLabel" Text="00:00:00.000" Foreground="{StaticResource Accent}"
+                                       Style="{StaticResource MonoText}" FontSize="14" VerticalAlignment="Center" Width="100"/>
                             <Border Style="{StaticResource Hairline}"/>
                             <Button x:Name="UndoButton" Style="{StaticResource IconButton}" Click="UndoClick" Padding="7,6" Margin="0,0,1,1" ToolTip="Desfazer (Ctrl+Z)">
                                 <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE7A7;" FontSize="13"/>
@@ -586,7 +586,7 @@
                         <DockPanel>
                             <CheckBox x:Name="NrSwitch" DockPanel.Dock="Right" IsChecked="True" Style="{StaticResource Switch}" Click="ToggleNr"
                                       AutomationProperties.Name="Ativar melhoria NR"/>
-                            <TextBlock Text="Aprimoramento NR" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center"/>
+                            <TextBlock Text="Renderização neural" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center"/>
                         </DockPanel>
                     </Border>
                     <ScrollViewer x:Name="AdjustmentsScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="16,0,16,12">
@@ -756,9 +756,9 @@
                         <TextBlock Text="Abrir pasta de saída" Foreground="{StaticResource Accent}" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Button>
-                <TextBlock x:Name="HeaderClipInfo" DockPanel.Dock="Right" MaxWidth="300" Style="{StaticResource MutedText}" FontSize="11.5"
+                <TextBlock x:Name="HeaderClipInfo" DockPanel.Dock="Right" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" MaxWidth="300" Style="{StaticResource MutedText}" FontSize="11.5"
                            VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="14,0,2,0"/>
-                <TextBlock x:Name="Status" Text="Pronto." Style="{StaticResource SecondaryText}" FontSize="11" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                <TextBlock x:Name="Status" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" Text="Pronto." Style="{StaticResource SecondaryText}" FontSize="11" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
             </DockPanel>
         </Border>
     </Grid>
