@@ -330,7 +330,7 @@ public partial class Editor
             {
                 activePlaybackSlice = null;
                 expectedSeekSourcePos = null;
-                if (ready) Player.Pause();
+                Pause();
                 Player.Visibility = Visibility.Hidden;
                 VideoTag.Visibility = Visibility.Visible;
                 VideoTagText.Text = "Espaço vazio";

@@ -339,6 +339,8 @@ public partial class Editor
         if (busy || !history.CanUndo) return;
         Pause();
         if (!history.TryUndo(sequence, selectedSegmentId, out var restoredId)) return;
+        Queue.SelectedItem = sequence.Segments.FirstOrDefault(s => s.Id == restoredId) is { } restored
+            ? FindClipByPath(restored.SourcePath) : clips.FirstOrDefault();
         selectedSegmentId = restoredId;
         SyncAfterSequenceMutation();
         Status.Text = "Ação desfeita.";
@@ -349,6 +351,8 @@ public partial class Editor
         if (busy || !history.CanRedo) return;
         Pause();
         if (!history.TryRedo(sequence, selectedSegmentId, out var restoredId)) return;
+        Queue.SelectedItem = sequence.Segments.FirstOrDefault(s => s.Id == restoredId) is { } restored
+            ? FindClipByPath(restored.SourcePath) : clips.FirstOrDefault();
         selectedSegmentId = restoredId;
         SyncAfterSequenceMutation();
         Status.Text = "Ação refeita.";
@@ -1175,27 +1179,8 @@ public partial class Editor
                 return;
 
             var desiredStartRaw = Math.Max(0, dragInitialTimelineStart + rawDeltaSeconds);
-            var desiredStart = desiredStartRaw;
-            if (snapEnabled)
-            {
-                var snapStart = sequence.SnapTime(desiredStartRaw, SnapThresholdSeconds(), dragInitialPlayhead, seg.Id);
-                var snapEnd = sequence.SnapTime(desiredStartRaw + seg.Duration, SnapThresholdSeconds(), dragInitialPlayhead, seg.Id);
-                if (Math.Abs(snapStart - desiredStartRaw) <= Math.Abs(snapEnd - (desiredStartRaw + seg.Duration)))
-                {
-                    desiredStart = snapStart;
-                    ShowSnapGuideIfMatched(desiredStartRaw, snapStart);
-                }
-                else
-                {
-                    desiredStart = Math.Max(0, snapEnd - seg.Duration);
-                    ShowSnapGuideIfMatched(desiredStartRaw + seg.Duration, snapEnd);
-                }
-            }
-            else
-            {
-                SnapGuideLine.Visibility = Visibility.Collapsed;
-            }
-
+            var (desiredStart, guide) = sequence.SnapMove(desiredStartRaw, seg.Duration,
+                snapEnabled ? SnapThresholdSeconds() : 0, dragInitialPlayhead, seg.Id);
             var targetTrack = YToTrackIndex(pt.Y);
             var beforeSnap = !dragUndoPushed ? sequence.CaptureSnapshot() : null;
             if (sequence.MoveSegmentTo(seg.Id, desiredStart, targetTrack))
@@ -1211,6 +1196,10 @@ public partial class Editor
                 UpdateControls();
             }
 
+            if (guide is { } target && Math.Abs(seg.TimelineStart - desiredStart) < 1e-5)
+                ShowSnapGuideIfMatched(desiredStartRaw + (target - desiredStart), target);
+            else
+                SnapGuideLine.Visibility = Visibility.Collapsed;
             ShowDragTooltip(pt, $"V{seg.TrackIndex + 1} · {TrimSelection.Format(seg.TimelineStart, true)}");
         }
     }

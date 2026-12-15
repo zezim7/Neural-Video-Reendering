@@ -54,6 +54,15 @@
 
                     <Border Width="1" Height="16" Background="{StaticResource BorderSubtle}" Margin="12,0,6,0"/>
 
+                    <Button x:Name="ProjectButton" Style="{StaticResource TitleBarButton}" Content="Projeto ▾" Click="OpenSegmentMenu">
+                        <Button.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="Abrir projeto…" InputGestureText="Ctrl+Shift+O" Click="OpenProjectClick"/>
+                                <MenuItem Header="Salvar projeto" InputGestureText="Ctrl+S" Click="SaveProjectClick"/>
+                                <MenuItem Header="Salvar projeto como…" InputGestureText="Ctrl+Shift+S" Click="SaveProjectAsClick"/>
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
                     <Button x:Name="QueueToggleButton" Style="{StaticResource TitleBarButton}" Click="ToggleQueueClick"
                             Padding="8,5" Margin="0,0,2,0" ToolTip="Mostrar ou ocultar biblioteca de mídia (Q)">
                         <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE8A0;" FontSize="13"/>
@@ -480,6 +489,8 @@
                                 </StackPanel>
                             </DockPanel>
 
+                            <ComboBox x:Name="QualityPicker" Margin="0,0,0,6" ToolTip="Qualidade automática ou taxa de vídeo desejada" AutomationProperties.Name="Taxa de vídeo"/>
+                            <TextBlock x:Name="Estimate" Style="{StaticResource MutedText}" FontSize="11" Margin="0,0,0,5" TextTrimming="CharacterEllipsis"/>
                             <ProgressBar x:Name="Progress" Height="3" Minimum="0" Maximum="10000" Margin="0,0,0,10"/>
 
                             <Grid>

@@ -13,6 +13,24 @@ namespace VideoNR;
 
 public partial class Editor
 {
+    private readonly Stopwatch renderClock = new();
+
+    private void RefreshEstimate(double fraction = 0)
+    {
+        var seconds = !IsBatchExportMode ? sequence.ActiveDuration
+            : EditedExportRadio.IsChecked == true ? sequence.EditedSegments().Sum(s => s.Duration)
+            : clips.Sum(c => c.Duration);
+        var size = Quality > 0 && seconds > 0
+            ? $"Vídeo ≈ {seconds * Quality / 8:N1} MB + áudio"
+            : "Tamanho variável";
+        if (fraction is > 0.001 and < 1 && renderClock.Elapsed.TotalSeconds > 2)
+        {
+            var eta = renderClock.Elapsed.TotalSeconds * (1 - fraction) / fraction;
+            size += $" · ≈ {TrimSelection.Format(eta)} restantes";
+        }
+        Estimate.Text = size;
+    }
+
     private string OutputStem(string sourcePath, int layerCount, bool isSequence)
     {
         var baseName = Path.GetFileNameWithoutExtension(sourcePath);
@@ -60,6 +78,7 @@ public partial class Editor
         }
 
         var globalProfile = GetGlobalNrProfile();
+        slices = ExportQuality.Plan(slices, globalProfile);
         var anyNrLayers = slices.Any(s => GetEffectiveNrProfile(s.Segment).ActiveLayerCount > 0);
         var defaultDir = Path.GetDirectoryName(slices[0].Segment.SourcePath);
 
@@ -91,7 +110,7 @@ public partial class Editor
                 var effectiveLayers = GetEffectiveNrProfile(slice.Segment).EncodeActiveLayers();
                 var request = new ExportRequest(
                     adapterPath!, engine, slice.Segment.SourcePath, destination,
-                    slice.SourceStart, slice.SourceEnd, codec, model, effectiveLayers, AllowOverwrite: overwrite);
+                    slice.SourceStart, slice.SourceEnd, codec, model, effectiveLayers, AllowOverwrite: overwrite, BitrateMbps: Quality);
 
                 await exporter.ExportAsync(request, value =>
                 {
@@ -116,7 +135,7 @@ public partial class Editor
                     var effectiveLayers = GetEffectiveNrProfile(slice.Segment).EncodeActiveLayers();
                     var request = new ExportRequest(
                         adapterPath!, engine, slice.Segment.SourcePath, partPath,
-                        slice.SourceStart, slice.SourceEnd, codec, model, effectiveLayers);
+                        slice.SourceStart, slice.SourceEnd, codec, model, effectiveLayers, BitrateMbps: Quality);
 
                     var partIndex = i;
                     var activity = $"Trecho {i + 1}/{slices.Count}";
@@ -140,7 +159,7 @@ public partial class Editor
                         var overall = 8000 + (int)Math.Round(value * 0.2);
                         ReportSequenceProgress("Unindo trechos e áudio", overall);
                     },
-                    cancellationToken, allowOverwrite: overwrite);
+                    cancellationToken, allowOverwrite: overwrite, bitrateMbps: Quality);
 
                 outputFolder = folder;
                 Status.Text = $"Sequência ({slices.Count} partes) exportada em {Path.GetFileName(destination)}.";
@@ -210,13 +229,14 @@ public partial class Editor
                 {
                     var request = new ExportRequest(
                         adapterPath!, engine, item.Path, destination,
-                        trim.Start, trim.End, codec, model, encodedLayers, AllowOverwrite: overwrite);
+                        trim.Start, trim.End, codec, model, encodedLayers, AllowOverwrite: overwrite, BitrateMbps: Quality);
 
                     await exporter.ExportAsync(request, value =>
                     {
                         Progress.Value = value;
                         TaskbarInfo.ProgressState = TaskbarItemProgressState.Normal;
                         TaskbarInfo.ProgressValue = Math.Clamp((i + value / 10000.0) / jobs.Length, 0, 1);
+                        RefreshEstimate(TaskbarInfo.ProgressValue);
                         if (!CancelRequested)
                             Status.Text = value == 0
                                 ? $"{activity} · preparando GPU…"
@@ -256,6 +276,7 @@ public partial class Editor
         Progress.Value = clamped;
         TaskbarInfo.ProgressState = TaskbarItemProgressState.Normal;
         TaskbarInfo.ProgressValue = clamped / 10000.0;
+        if (label.StartsWith("Trecho") || label.StartsWith("Unindo") || label.StartsWith("Exportando")) RefreshEstimate(TaskbarInfo.ProgressValue);
         if (!CancelRequested)
             Status.Text = clamped == 0
                 ? $"{label} · preparando GPU…"
@@ -264,6 +285,7 @@ public partial class Editor
 
     private async Task RunExportTask(string message, Func<CancellationToken, Task> action)
     {
+        renderClock.Restart();
         busy = true;
         exportErrors.Clear();
         Status.Text = message;
@@ -292,6 +314,7 @@ public partial class Editor
             TaskbarInfo.ProgressValue = 0;
             exportCancellation.Dispose();
             exportCancellation = null;
+            renderClock.Stop();
             busy = false;
             UpdateControls();
             if (closePending) Close();

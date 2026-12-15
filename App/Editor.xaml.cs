@@ -45,7 +45,8 @@ public partial class Editor : Window
     private readonly ObservableCollection<NrLayer> layers = [];
     private readonly List<SavedCustomPreset> customPresets = [];
     private readonly TimelineSequence sequence = new();
-    private readonly TimelineHistory history = new();
+    private readonly TimelineHistory history;
+    private bool modelSelected;
     private readonly Dictionary<string, int> sourceColors = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> engines = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> customEngines = new(StringComparer.OrdinalIgnoreCase);
@@ -84,6 +85,7 @@ public partial class Editor : Window
     internal Editor(string? settingsPath)
     {
         this.settingsPath = settingsPath;
+        history = new TimelineHistory(clips, SavedGlobal, SetGlobal);
         InitializeComponent();
         WindowDarkMode.Apply(this, RootGrid);
 
@@ -131,7 +133,12 @@ public partial class Editor : Window
             }
         }
 
-        NrVersion.SelectedIndex = NrLayer.InitialModelIndex(saved.ModelTag, engines.Keys);
+        modelSelected = saved.ModelSelected;
+        var names = GraphicsAdapter.Names().Distinct().ToArray();
+        NrVersion.SelectedIndex = modelSelected ? NrLayer.InitialModelIndex(saved.ModelTag, engines.Keys)
+            : GraphicsAdapter.Recommend(names, engines.Keys);
+        NrVersion.ToolTip = names.Length > 0 ? string.Join(" · ", names) : "Selecione o modelo da placa de vídeo";
+        ConfigureProject(saved);
 
         RebuildCustomPresetsUi();
         SyncZoomSlider();
@@ -142,7 +149,12 @@ public partial class Editor : Window
         Loaded += (_, _) =>
         {
             SyncMaximizeIcon();
-            AddPaths(Environment.GetCommandLineArgs().Skip(1), filterExtensions: false);
+            if (settingsPath != null) return;
+            var args = Environment.GetCommandLineArgs().Skip(1).ToArray();
+            if (args.Length == 0) OfferRecovery();
+            else if (args.Length == 1 && Path.GetExtension(args[0]).Equals(".vnr", StringComparison.OrdinalIgnoreCase))
+                LoadProject(Path.GetFullPath(args[0]));
+            else AddPaths(args, filterExtensions: false);
         };
     }
 
@@ -191,7 +203,9 @@ public partial class Editor : Window
 
     private void OnDisplayedLayerChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (syncingNrUi) return;
+        if (syncingNrUi || e.PropertyName is not (nameof(NrLayer.Enabled) or nameof(NrLayer.ResolutionIndex)
+            or nameof(NrLayer.Intensity) or nameof(NrLayer.Tone) or nameof(NrLayer.Structure))) return;
+        RecordNrEdit();
         CommitCurrentNrScopeState();
         if (e.PropertyName == nameof(NrLayer.Enabled))
             UpdateControls();
@@ -205,9 +219,9 @@ public partial class Editor : Window
 
         if (editingSegmentScope && SelectedSegment is { UseCustomNr: true } seg)
         {
+            var previousBadge = seg.NrBadge;
             seg.CustomNr = new SegmentNrProfile(currentEnabled, currentSaved);
-            DrawTimeline();
-            UpdateVideoTag();
+            if (previousBadge != seg.NrBadge) { DrawTimeline(); UpdateVideoTag(); }
         }
         else if (!editingSegmentScope)
         {
@@ -291,7 +305,7 @@ public partial class Editor : Window
 
     private void NrScopeChanged(object sender, RoutedEventArgs e)
     {
-        if (!IsLoaded || syncingNrUi) return;
+        if (!IsLoaded || syncingNrUi || applyingProject) return;
         CommitCurrentNrScopeState();
         editingSegmentScope = SegmentScopeRadio.IsChecked == true;
         if (editingSegmentScope && SelectedSegment is null && sequence.Count > 0)
@@ -353,7 +367,8 @@ public partial class Editor : Window
 
         QueueTitle.Text = $"Biblioteca · {clips.Count}";
         EmptyQueue.Visibility = clips.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        Queue.IsEnabled = !busy;
+        Queue.IsEnabled = ProjectButton.IsEnabled = QualityPicker.IsEnabled = !busy;
+        if (!busy) RefreshEstimate();
         TopOpenButton.IsEnabled = AddButton.IsEnabled = EmptyOpenButton.IsEnabled = EngineButton.IsEnabled
             = NrVersion.IsEnabled = H264Radio.IsEnabled = HevcRadio.IsEnabled
             = SequenceExportRadio.IsEnabled = EditedExportRadio.IsEnabled = BatchExportRadio.IsEnabled
@@ -475,6 +490,7 @@ public partial class Editor : Window
     private void ExportModeChanged(object sender, RoutedEventArgs e)
     {
         if (!IsLoaded) return;
+        MarkChanged();
         UpdateControls();
     }
 
@@ -592,7 +608,10 @@ public partial class Editor : Window
         var addedItems = new List<ClipItem>();
         var allResolved = new List<ClipItem>();
 
-        foreach (var path in candidates.Select(Path.GetFullPath))
+        var distinct = candidates.Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        if (distinct.Length > 0 && (shouldInsertOnTimeline || distinct.Any(p => FindClipByPath(p) == null)))
+            history.PushUndo(sequence, selectedSegmentId);
+        foreach (var path in distinct)
         {
             var existing = FindClipByPath(path);
             if (existing is not null)
@@ -609,8 +628,6 @@ public partial class Editor : Window
 
         if (shouldInsertOnTimeline && allResolved.Count > 0)
         {
-            if (!timelineWasEmpty)
-                history.PushUndo(sequence, selectedSegmentId);
 
             var cursorTime = dropTimelineSeconds ?? sequence.GetTrackEnd(track);
             TimelineSegment? firstAddedSeg = null;
@@ -663,7 +680,7 @@ public partial class Editor : Window
         try
         {
             var info = await ThumbnailService.ExtractAsync(item.Path, lifetimeCts.Token);
-            if (info is null || lifetimeCts.IsCancellationRequested) return;
+            if (info is null || lifetimeCts.IsCancellationRequested || !clips.Contains(item)) return;
             item.Thumbnail = info.Bitmap;
             item.VideoWidth = info.Width;
             item.VideoHeight = info.Height;
@@ -776,9 +793,9 @@ public partial class Editor : Window
         var target = clip;
         var index = clips.IndexOf(target);
 
+        history.PushUndo(sequence, selectedSegmentId);
         if (sequence.Segments.Any(s => s.SourcePath.Equals(target.Path, StringComparison.OrdinalIgnoreCase)))
         {
-            history.PushUndo(sequence, selectedSegmentId);
             sequence.RemoveBySourcePath(target.Path);
             EnsureValidSegmentSelection();
         }
@@ -790,10 +807,11 @@ public partial class Editor : Window
 
     private void ClearQueue(object sender, RoutedEventArgs e)
     {
-        if (busy || !sequence.TryClear()) return;
+        if (busy || sequence.Tracks.Any(t => t.Locked)) return;
+        history.PushUndo(sequence, selectedSegmentId);
+        sequence.TryClear();
         Pause();
         clips.Clear();
-        history.Clear();
         selectedSegmentId = null;
         activeTrackIndex = 0;
         hasUserZoomed = false;
@@ -808,6 +826,7 @@ public partial class Editor : Window
     private void AddLayerClick(object sender, RoutedEventArgs e)
     {
         if (layers.Count >= LayerLimit) return;
+        RecordNrEdit();
         var added = new NrLayer();
         added.PropertyChanged += OnDisplayedLayerChanged;
         layers.Add(added);
@@ -833,6 +852,7 @@ public partial class Editor : Window
         if (layers.Count >= LayerLimit || sender is not FrameworkElement { DataContext: NrLayer layer }) return;
         var index = layers.IndexOf(layer);
         if (index < 0) return;
+        RecordNrEdit();
         var clone = layer.CloneCollapsed();
         clone.PropertyChanged += OnDisplayedLayerChanged;
         layers.Insert(index + 1, clone);
@@ -844,6 +864,7 @@ public partial class Editor : Window
     private void RemoveLayerClick(object sender, RoutedEventArgs e)
     {
         if (sender is not FrameworkElement { DataContext: NrLayer layer }) return;
+        RecordNrEdit();
         layer.PropertyChanged -= OnDisplayedLayerChanged;
         layers.Remove(layer);
         ReindexLayers();
@@ -980,6 +1001,7 @@ public partial class Editor : Window
 
     private void ToggleNr(object sender, RoutedEventArgs e)
     {
+        RecordNrEdit();
         CommitCurrentNrScopeState();
         UpdateControls();
     }
@@ -987,6 +1009,7 @@ public partial class Editor : Window
     private void ChangeVersion(object sender, SelectionChangedEventArgs e)
     {
         if (!IsLoaded) return;
+        if (!applyingProject) { modelSelected = true; MarkChanged(); }
         if (EnginePath is null && engines.Count > 0)
         {
             var available = string.Join(" / ", engines.Keys);
@@ -1000,6 +1023,18 @@ public partial class Editor : Window
         if (e.OriginalSource is TextBoxBase or ComboBox) return;
 
         var modifiers = Keyboard.Modifiers;
+        if (!busy && (modifiers == ModifierKeys.Control || modifiers == (ModifierKeys.Control | ModifierKeys.Shift)) && e.Key == Key.S)
+        {
+            SaveProject(modifiers.HasFlag(ModifierKeys.Shift));
+            e.Handled = true;
+            return;
+        }
+        if (!busy && modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && e.Key == Key.O)
+        {
+            OpenProjectClick(sender, e);
+            e.Handled = true;
+            return;
+        }
         if (modifiers == ModifierKeys.Control && e.Key == Key.O && !busy)
         {
             AddFiles(sender, e);
@@ -1176,7 +1211,8 @@ public partial class Editor : Window
             InspectorWidth: InspectorColumn.ActualWidth >= 276 ? InspectorColumn.ActualWidth : 324,
             TimelineHeight: TimelineRow.ActualHeight >= 190 ? TimelineRow.ActualHeight : 236,
             QueueOpen: queueOpen,
-            CustomPresets: customPresets.Count > 0 ? customPresets.ToList() : null);
+            CustomPresets: customPresets.Count > 0 ? customPresets.ToList() : null,
+            BitrateMbps: Quality, ModelSelected: modelSelected);
         SettingsStore.Save(settings, settingsPath);
     }
 
@@ -1190,6 +1226,14 @@ public partial class Editor : Window
         }
         else
         {
+            if (!ConfirmCloseProject())
+            {
+                e.Cancel = true;
+                closePending = false;
+                return;
+            }
+            EndGesture();
+            FinishRecovery();
             SavePreferences();
             lifetimeCts.Cancel();
             lifetimeCts.Dispose();

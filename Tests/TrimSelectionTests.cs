@@ -563,6 +563,49 @@ try
         AssertPixelNear(MediaFoundationFrameCodec.DecodeFrame(mergedMixedMp4, 0.75), 80, 60, 0, 220, 0, "VideoConcatenator mixed A/V second half green");
     }
 
+    var snapTest = new TimelineSequence();
+    snapTest.AddClipAt("reference", 5, 10, 1);
+    var moving = snapTest.AddClipAt("moving", 3, 2, 0)!;
+    AssertNear(10, snapTest.SnapMove(10.03, 3, .08, null, moving.Id).Start, "Left edge only");
+    AssertNear(7, snapTest.SnapMove(6.97, 3, .08, null, moving.Id).Start, "Right edge only");
+    AssertNear(7, snapTest.SnapMove(6.97, 3, .08, 7.02, moving.Id).Start, "Closest valid edge");
+    AssertTrue(snapTest.SnapMove(8, 3, .08, null, moving.Id).Guide == null, "No eligible edge");
+    _ = snapTest.ResolveComposition();
+    var builds = snapTest.CompositionBuilds;
+    for (int i = 0; i < 500; ++i) _ = snapTest.LocateCompositionAt(i / 50d);
+    AssertEqual(builds, snapTest.CompositionBuilds, "Playback reuses composition");
+    snapTest.Tracks[1].Visible = false;
+    AssertTrue(snapTest.LocateCompositionAt(11) == null, "Visibility invalidates composition");
+
+    var movie = Path.Combine(tempDir, "source.mp4");
+    File.WriteAllText(movie, "");
+    var library = new List<ClipItem> { new(movie) { Duration = 7 } };
+    var projectSeq = new TimelineSequence();
+    var firstCut = projectSeq.AppendClip(movie, 7)!;
+    var localCut = projectSeq.SplitSegmentAt(firstCut.Id, 3)!.Value.Right;
+    var profile = new SegmentNrProfile(true, [new SavedLayer(true, 1, .5, .7, .3)]);
+    AssertEqual(1, ExportQuality.Plan(projectSeq.SnapshotComposition(), profile).Count, "Redundant cuts coalesce");
+    localCut.UseCustomNr = true;
+    localCut.CustomNr = new(false, []);
+    AssertEqual(2, ExportQuality.Plan(projectSeq.SnapshotComposition(), profile).Count, "Distinct NR profiles stay separate");
+    projectSeq.Tracks[1].Visible = false;
+    var projectPath = Path.Combine(tempDir, "montagem.vnr");
+    ProjectStore.Save(projectPath, ProjectDocument.Capture(library, projectSeq, profile, "original", true, 2, 24));
+    var reopened = ProjectStore.Read(projectPath, _ => null);
+    AssertEqual(movie, reopened.Library[0].Path, "Relative media path");
+    AssertTrue(reopened.Snapshot().Segments[1].CustomNr is { NrEnabled: false } && !reopened.Tracks[1].Visible,
+        "Project preserves local NR and visibility");
+    var libraryHistory = new TimelineHistory(library);
+    libraryHistory.PushUndo(projectSeq, firstCut.Id);
+    library.Clear();
+    projectSeq.TryClear();
+    AssertTrue(libraryHistory.TryUndo(projectSeq, null, out _) && library.Count == 1 && projectSeq.Count == 2, "Undo clear");
+    AssertTrue(libraryHistory.TryRedo(projectSeq, null, out _) && library.Count == 0 && projectSeq.Count == 0, "Redo clear");
+    AssertEqual(1, GraphicsAdapter.Recommend(["NVIDIA GeForce RTX 4070"], ["NVIDIA"]), "RTX 40 model");
+    AssertEqual(0, GraphicsAdapter.Recommend(["NVIDIA GeForce RTX 5060 Ti"], ["NVIDIA"]), "RTX 50 model");
+    AssertEqual(3, GraphicsAdapter.Recommend(["AMD Radeon RX 7900"], ["AMD"]), "Radeon model");
+    AssertEqual("24", VideoExporter.BuildArguments(request with { BitrateMbps = 24 }, "test.mp4")[1], "Bitrate option");
+
     // --- Multi-Track TimelineSequence & TimelineHistory ---
     var seq = new TimelineSequence();
     var hist = new TimelineHistory();

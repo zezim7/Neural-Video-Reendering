@@ -18,15 +18,15 @@ internal static class VideoConcatenator
         string outputPath,
         bool preferHevc,
         Action<int>? onProgress,
-        CancellationToken cancellationToken, bool allowOverwrite = false) =>
-        Task.Run(() => Concatenate(inputPaths, outputPath, preferHevc, onProgress, cancellationToken, allowOverwrite), cancellationToken);
+        CancellationToken cancellationToken, bool allowOverwrite = false, int bitrateMbps = 0) =>
+        Task.Run(() => Concatenate(inputPaths, outputPath, preferHevc, onProgress, cancellationToken, allowOverwrite, bitrateMbps), cancellationToken);
 
     internal static void Concatenate(
         IReadOnlyList<string> inputPaths,
         string outputPath,
         bool preferHevc,
         Action<int>? onProgress,
-        CancellationToken cancellationToken, bool allowOverwrite = false)
+        CancellationToken cancellationToken, bool allowOverwrite = false, int bitrateMbps = 0)
     {
         if (!OperatingSystem.IsWindows())
             throw new PlatformNotSupportedException("A junção de vídeos via Media Foundation está disponível apenas no Windows.");
@@ -88,7 +88,7 @@ internal static class VideoConcatenator
 
             CheckHr(MFCreateSinkWriterFromURL(output.StagedPath, IntPtr.Zero, writerAttrs, out writer), "MFCreateSinkWriterFromURL");
 
-            var videoStreamIndex = ConfigureVideoStream(writer, targetW, targetH, fpsNum, fpsDen, preferHevc);
+            var videoStreamIndex = ConfigureVideoStream(writer, targetW, targetH, fpsNum, fpsDen, preferHevc, bitrateMbps);
             uint? audioStreamIndex = anyAudio ? TryConfigureAudioStream(writer) ?? throw new IOException("Falha ao configurar a faixa AAC.") : null;
 
             CheckHr(writer.BeginWriting(), "BeginWriting");
@@ -145,12 +145,12 @@ internal static class VideoConcatenator
         int height,
         uint fpsNum,
         uint fpsDen,
-        bool preferHevc)
+        bool preferHevc, int bitrateMbps)
     {
         var packedSize = Pack2UInt32((uint)width, (uint)height);
         var packedRate = Pack2UInt32(fpsNum, fpsDen);
         var packedPar = Pack2UInt32(1u, 1u);
-        var bitrate = (uint)Math.Clamp((long)width * height * 16L, 10_000_000L, 50_000_000L);
+        var bitrate = bitrateMbps > 0 ? checked((uint)bitrateMbps * 1_000_000u) : (uint)Math.Clamp((long)width * height * 16L, 10_000_000L, 50_000_000L);
 
         var codecGuid = preferHevc ? MfVideoFormatHevc : MfVideoFormatH264;
         IMFMediaType? outType = null;

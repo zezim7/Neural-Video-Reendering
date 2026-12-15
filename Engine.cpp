@@ -64,7 +64,7 @@ bool cancelSignaledOnStdin(HANDLE stdinHandle) {
 
 int run(const wchar_t* engine, const wchar_t* input, const wchar_t* output,
         NrRuntime runtime, const std::vector<NrLayerSettings>& layers,
-        bool hevc, unsigned maxFrames, double start, double end) {
+        bool hevc, unsigned maxFrames, unsigned bitrateMbps, double start, double end) {
     const std::wstring temporary = std::wstring(output) + L".processing-" + std::to_wstring(GetCurrentProcessId());
     if (wcslen(input) >= 32768 || temporary.size() >= 32768 || GetFileAttributesW(output) != INVALID_FILE_ATTRIBUTES) {
         print(L"Escolha um caminho de saída novo e válido.");
@@ -85,6 +85,7 @@ int run(const wchar_t* engine, const wchar_t* input, const wchar_t* output,
     job.settings = freezeExportSettings(job.settings);
     job.chain = toChain(job.settings);
     fromChain(job.chain, job.settings);
+    job.settings.exportBitrateMbps = bitrateMbps;
     job.maxFrames = maxFrames;
     job.trimStartSeconds = start;
     job.trimEndSeconds = end;
@@ -169,6 +170,13 @@ int wmain(int argc, wchar_t** argv) {
         maxFrames = static_cast<unsigned>(parsedFrames);
         argOffset = 3;
     }
+    unsigned bitrateMbps = 0;
+    if (argc >= argOffset + 2 && std::wstring(argv[argOffset]) == L"--bitrate") {
+        std::wistringstream stream(argv[argOffset + 1]);
+        stream.imbue(std::locale::classic());
+        if (!(stream >> bitrateMbps) || !stream.eof() || !exportBitrateIndex(bitrateMbps)) return 2;
+        argOffset += 2;
+    }
     const int positional = argc - argOffset;
     if (positional < 7 || positional > 7 + static_cast<int>(kMaxNrInstances)) return 2;
     try {
@@ -208,7 +216,7 @@ int wmain(int argc, wchar_t** argv) {
             layers.push_back(layer);
         }
         return run(argv[argOffset + 0], argv[argOffset + 1], argv[argOffset + 2],
-            runtime, layers, codec == L"hevc", maxFrames, start, end);
+            runtime, layers, codec == L"hevc", maxFrames, bitrateMbps, start, end);
     } catch (const std::exception&) {
         print(L"Falha ao preparar o processamento.");
         return 1;
