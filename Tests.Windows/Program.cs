@@ -33,6 +33,9 @@ internal static class Program
             var editor = new Editor(Path.Combine(dir, "settings.json")) { WindowState = WindowState.Normal };
             // Use an unscaled viewport so desktop size does not constrain the tested layout.
             var root = editor.RootGrid;
+            // Keep (0, 0) at the top left even when the test window is larger than the compact view.
+            root.HorizontalAlignment = HorizontalAlignment.Left;
+            root.VerticalAlignment = VerticalAlignment.Top;
             editor.Content = null;
             editor.Content = new ScrollViewer
             {
