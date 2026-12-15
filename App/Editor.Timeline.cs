@@ -10,8 +10,8 @@ namespace VideoNR;
 
 public partial class Editor
 {
-    private const double TrackHeight = 54.0;
-    private const double TrackPaddingY = 4.0;
+    private const double TrackHeight = 56.0;
+    private const double TrackPaddingY = 3.0;
     private const double TimelineLeftPadding = 12.0;
     private const double TimelineRightTailSeconds = 8.0;
     private const double MinPixelsPerSecond = 0.15;
@@ -683,7 +683,9 @@ public partial class Editor
         Playhead.Visibility = Visibility.Visible;
         RulerPlayheadCap.Visibility = Visibility.Visible;
 
-        var selectedBg = (Brush)FindResource("AccentSubtle");
+        var posters = new Dictionary<string, ImageSource>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in clips)
+            if (item.Thumbnail is ImageSource image) posters.TryAdd(item.Path, image);
         var accentBrush = (Brush)FindResource("Accent");
         var textPrimary = (Brush)FindResource("TextPrimary");
         var textSecondary = (Brush)FindResource("TextSecondary");
@@ -709,9 +711,9 @@ public partial class Editor
                 Width = blockWidth,
                 Height = cardHeight,
                 CornerRadius = new CornerRadius(3.5),
-                Background = isSelected ? selectedBg : new SolidColorBrush(Color.FromArgb(68, color.R, color.G, color.B)),
+                Background = new SolidColorBrush(Color.FromArgb(isSelected ? (byte)104 : (byte)72, color.R, color.G, color.B)),
                 BorderBrush = isSelected ? accentBrush : stripeBrush,
-                BorderThickness = new Thickness(isSelected ? 1.5 : 1),
+                BorderThickness = new Thickness(isSelected ? 2 : 1),
                 Opacity = isVisuallyActive ? (track.Locked ? 0.8 : 1.0) : 0.35,
                 ClipToBounds = true,
                 ToolTip = $"{track.Name} · {seg.SourceName}\n"
@@ -724,7 +726,7 @@ public partial class Editor
             };
 
             var cardGrid = new Grid();
-            cardGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(3) });
+            cardGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1) });
             cardGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
             var colorBar = new Border { Background = isSelected ? accentBrush : stripeBrush };
@@ -764,11 +766,11 @@ public partial class Editor
                     contentDock.Children.Add(badge);
                 }
 
-                if (blockWidth >= 192 && FindClipByPath(seg.SourcePath)?.Thumbnail is ImageSource preview)
+                if (blockWidth >= 192 && posters.TryGetValue(seg.SourcePath, out var preview))
                 {
                     var poster = new Image
                     {
-                        Source = preview, Width = 54, Height = 31,
+                        Source = preview, Width = 65, Height = 36,
                         Stretch = Stretch.UniformToFill, Margin = new Thickness(0, 0, 8, 0)
                     };
                     DockPanel.SetDock(poster, Dock.Left);
@@ -778,7 +780,7 @@ public partial class Editor
                 labels.Children.Add(new TextBlock
                 {
                     Text = seg.SourceName,
-                    FontSize = 11,
+                    FontSize = 12,
                     FontWeight = isSelected ? FontWeights.SemiBold : FontWeights.Normal,
                     Foreground = textPrimary,
                     TextTrimming = TextTrimming.CharacterEllipsis

@@ -16,5 +16,6 @@
   <ItemGroup>
     <InternalsVisibleTo Include="VideoNR.WindowsTests" />
     <Resource Include="Assets\VideoNR.ico" />
+    <Resource Include="Assets\Summit.jpg" />
   </ItemGroup>
 </Project>

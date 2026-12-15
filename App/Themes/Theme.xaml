@@ -8,39 +8,39 @@
     <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
 
     <!-- Workspace surfaces -->
-    <SolidColorBrush x:Key="WindowBg" Color="#0D0F12"/>
-    <SolidColorBrush x:Key="ChromeBg" Color="#171A1F"/>
-    <SolidColorBrush x:Key="SurfaceBg" Color="#1D2127"/>
-    <SolidColorBrush x:Key="SurfaceHover" Color="#272C33"/>
-    <SolidColorBrush x:Key="ControlBg" Color="#252A32"/>
-    <SolidColorBrush x:Key="ControlHover" Color="#323943"/>
-    <SolidColorBrush x:Key="RecessedBg" Color="#101318"/>
-    <SolidColorBrush x:Key="ViewportBg" Color="#090B0E"/>
-    <SolidColorBrush x:Key="StatusBarBg" Color="#12151A"/>
+    <SolidColorBrush x:Key="WindowBg" Color="#0C0D0F"/>
+    <SolidColorBrush x:Key="ChromeBg" Color="#1D1E21"/>
+    <SolidColorBrush x:Key="SurfaceBg" Color="#242528"/>
+    <SolidColorBrush x:Key="SurfaceHover" Color="#2D2F33"/>
+    <SolidColorBrush x:Key="ControlBg" Color="#303136"/>
+    <SolidColorBrush x:Key="ControlHover" Color="#424449"/>
+    <SolidColorBrush x:Key="RecessedBg" Color="#151619"/>
+    <SolidColorBrush x:Key="ViewportBg" Color="#08090A"/>
+    <SolidColorBrush x:Key="StatusBarBg" Color="#131416"/>
 
     <!-- Hairline Borders -->
-    <SolidColorBrush x:Key="BorderSubtle" Color="#2A2E36"/>
-    <SolidColorBrush x:Key="BorderControl" Color="#343B45"/>
-    <SolidColorBrush x:Key="BorderStrong" Color="#566271"/>
+    <SolidColorBrush x:Key="BorderSubtle" Color="#34363A"/>
+    <SolidColorBrush x:Key="BorderControl" Color="#42444A"/>
+    <SolidColorBrush x:Key="BorderStrong" Color="#666B73"/>
 
     <!-- Text Hierarchy -->
-    <SolidColorBrush x:Key="TextPrimary" Color="#EDF1F6"/>
-    <SolidColorBrush x:Key="TextSecondary" Color="#B0B9C6"/>
-    <SolidColorBrush x:Key="TextMuted" Color="#909CAA"/>
+    <SolidColorBrush x:Key="TextPrimary" Color="#F4F4F5"/>
+    <SolidColorBrush x:Key="TextSecondary" Color="#C3C6CB"/>
+    <SolidColorBrush x:Key="TextMuted" Color="#9DA1A9"/>
 
     <!-- Primary action -->
-    <SolidColorBrush x:Key="PrimaryFill" Color="#64E6C4"/>
-    <SolidColorBrush x:Key="PrimaryHover" Color="#8CEED6"/>
-    <SolidColorBrush x:Key="PrimaryText" Color="#09211D"/>
+    <SolidColorBrush x:Key="PrimaryFill" Color="#FFAC52"/>
+    <SolidColorBrush x:Key="PrimaryHover" Color="#FFBE75"/>
+    <SolidColorBrush x:Key="PrimaryText" Color="#23170B"/>
 
     <!-- Selection and guides -->
-    <SolidColorBrush x:Key="Accent" Color="#64E6C4"/>
-    <SolidColorBrush x:Key="AccentHover" Color="#8CEED6"/>
-    <SolidColorBrush x:Key="AccentSubtle" Color="#1D3937"/>
-    <SolidColorBrush x:Key="AccentRangeFill" Color="#3864E6C4"/>
+    <SolidColorBrush x:Key="Accent" Color="#FFAF59"/>
+    <SolidColorBrush x:Key="AccentHover" Color="#FFCB8B"/>
+    <SolidColorBrush x:Key="AccentSubtle" Color="#443526"/>
+    <SolidColorBrush x:Key="AccentRangeFill" Color="#42FFAA53"/>
 
     <!-- Controls & Semantic Status -->
-    <SolidColorBrush x:Key="SwitchOff" Color="#3D4551"/>
+    <SolidColorBrush x:Key="SwitchOff" Color="#474A51"/>
     <SolidColorBrush x:Key="SwitchLine" Color="#505967"/>
     <SolidColorBrush x:Key="SwitchThumb" Color="#CED5DF"/>
     <SolidColorBrush x:Key="StatusOk" Color="#64E6C4"/>
@@ -52,12 +52,12 @@
     <SolidColorBrush x:Key="ScrimBg" Color="#88090B0E"/>
     <SolidColorBrush x:Key="TrimMaskBg" Color="#A6090B0E"/>
 
-    <SolidColorBrush x:Key="PlayheadBrush" Color="#FF787A"/>
-    <SolidColorBrush x:Key="TrackFocus" Color="#162825"/>
-    <SolidColorBrush x:Key="TrackInactive" Color="#0C0F13"/>
+    <SolidColorBrush x:Key="PlayheadBrush" Color="#FF704C"/>
+    <SolidColorBrush x:Key="TrackFocus" Color="#202226"/>
+    <SolidColorBrush x:Key="TrackInactive" Color="#101114"/>
     <SolidColorBrush x:Key="BadgeFill" Color="#B3131A20"/>
-    <SolidColorBrush x:Key="TitleSurface" Color="#13161B"/>
-    <SolidColorBrush x:Key="RulerSurface" Color="#1B1F25"/>
+    <SolidColorBrush x:Key="TitleSurface" Color="#161719"/>
+    <SolidColorBrush x:Key="RulerSurface" Color="#202125"/>
 
     <!-- Text Styles -->
     <Style x:Key="SecondaryText" TargetType="TextBlock">
@@ -69,8 +69,8 @@
     </Style>
 
     <Style x:Key="SectionLabel" TargetType="TextBlock">
-        <Setter Property="Foreground" Value="{StaticResource TextSecondary}"/>
-        <Setter Property="FontSize" Value="11.5"/>
+        <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
+        <Setter Property="FontSize" Value="12.5"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
 
@@ -386,6 +386,30 @@
     </Style>
 
     <!-- Segmented Option -->
+    <Style x:Key="ScopeTab" TargetType="RadioButton">
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="Foreground" Value="{StaticResource TextSecondary}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Border x:Name="Tab" Background="Transparent" BorderBrush="Transparent" BorderThickness="0,0,0,2" Height="39">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Tab" Property="Background" Value="{StaticResource SurfaceHover}"/></Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter Property="FontWeight" Value="SemiBold"/>
+                            <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
+                            <Setter TargetName="Tab" Property="BorderBrush" Value="{StaticResource Accent}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Tab" Property="Opacity" Value=".45"/></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style x:Key="SegmentedOption" TargetType="RadioButton">
         <Setter Property="Foreground" Value="{StaticResource TextSecondary}"/>
         <Setter Property="Background" Value="Transparent"/>
@@ -556,7 +580,7 @@
                                 <Thumb x:Name="SliderThumb" Width="11" Height="11">
                                     <Thumb.Template>
                                         <ControlTemplate TargetType="Thumb">
-                                            <Ellipse x:Name="Dot" Fill="#ECECEC" Stroke="{StaticResource Accent}" StrokeThickness="1.8"/>
+                                            <Ellipse x:Name="Dot" Fill="#F4F4F5" Stroke="#232529" StrokeThickness="1"/>
                                             <ControlTemplate.Triggers>
                                                 <Trigger Property="IsMouseOver" Value="True">
                                                     <Setter TargetName="Dot" Property="Fill" Value="#FFFFFF"/>

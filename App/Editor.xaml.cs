@@ -111,8 +111,9 @@ public partial class Editor : Window
             InspectorColumn.Width = new GridLength(saved.InspectorWidth);
         if (saved.TimelineHeight >= 190 && saved.TimelineHeight <= 460)
             TimelineRow.Height = new GridLength(saved.TimelineHeight);
-        if (!saved.QueueOpen)
-            SetQueueOpen(false);
+        libraryWidth = QueueColumn.Width.Value;
+        SetQueueOpen(saved.QueueOpen);
+        SetInspector(InspectorView.Adjustments);
 
         if (saved.CustomPresets is { Count: > 0 })
             customPresets.AddRange(saved.CustomPresets.Take(CustomPresetLimit));
@@ -349,7 +350,49 @@ public partial class Editor : Window
     private void SyncMaximizeIcon() =>
         MaximizeIcon.Text = WindowState == WindowState.Maximized ? RestoreGlyph : MaximizeGlyph;
 
-    private void ToggleQueueClick(object sender, RoutedEventArgs e) => SetQueueOpen(!queueOpen);
+    private void ShowWorkspace()
+    {
+        StartScreen.Visibility = Visibility.Collapsed;
+        Workspace.Visibility = EditorTools.Visibility = Visibility.Visible;
+    }
+
+    private void SkipStartClick(object sender, RoutedEventArgs e) => ShowWorkspace();
+
+    private void ToggleQueueClick(object sender, RoutedEventArgs e)
+    {
+        var open = StartScreen.IsVisible || !queueOpen;
+        ShowWorkspace();
+        SetQueueOpen(open);
+    }
+
+    private enum InspectorView { Hidden, Adjustments, Export }
+    private InspectorView inspectorView = InspectorView.Adjustments;
+    private double inspectorWidth = 340;
+
+    private void InspectorToggleClick(object sender, RoutedEventArgs e) =>
+        SetInspector(inspectorView == InspectorView.Adjustments ? InspectorView.Hidden : InspectorView.Adjustments);
+
+    private void ExportOptionsClick(object sender, RoutedEventArgs e)
+    {
+        ShowWorkspace();
+        SetInspector(InspectorView.Export);
+    }
+
+    private void CloseExportClick(object sender, RoutedEventArgs e) => SetInspector(InspectorView.Adjustments);
+
+    private void SetInspector(InspectorView view)
+    {
+        if (inspectorView != InspectorView.Hidden)
+            inspectorWidth = InspectorColumn.ActualWidth >= 292 ? InspectorColumn.ActualWidth : InspectorColumn.Width.Value;
+        inspectorView = view;
+        var open = view != InspectorView.Hidden;
+        InspectorColumn.MinWidth = open ? 292 : 0;
+        InspectorColumn.Width = new GridLength(open ? inspectorWidth : 0);
+        InspectorSplitter.Visibility = InspectorPane.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        AdjustmentsPane.Visibility = view == InspectorView.Adjustments ? Visibility.Visible : Visibility.Collapsed;
+        ExportPane.Visibility = view == InspectorView.Export ? Visibility.Visible : Visibility.Collapsed;
+        InspectorToggleButton.Foreground = (Brush)FindResource(view == InspectorView.Adjustments ? "Accent" : "TextSecondary");
+    }
 
     private double libraryWidth = 248;
 
@@ -357,6 +400,7 @@ public partial class Editor : Window
     {
         // Reserve enough room for playback and for the timeline tools at the minimum window size.
         var w = e.NewSize.Width;
+        ImportLabel.Visibility = w < 1160 ? Visibility.Collapsed : Visibility.Visible;
         InspectorColumn.MaxWidth = Math.Clamp(w - 650, 292, 520);
         QueueColumn.MaxWidth = Math.Clamp(w - InspectorColumn.MaxWidth - 392, 202, 480);
         TimelineRow.MaxHeight = Math.Clamp(e.NewSize.Height - 290, 203, 460);
@@ -367,6 +411,7 @@ public partial class Editor : Window
     {
         if (queueOpen && !open) libraryWidth = Math.Max(202, QueueColumn.ActualWidth > 0 ? QueueColumn.ActualWidth : QueueColumn.Width.Value);
         queueOpen = open;
+        QueueToggleButton.Foreground = (Brush)FindResource(open ? "Accent" : "TextSecondary");
         QueueColumn.MinWidth = open ? 202 : 0;
         QueuePane.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
         QueueSplitter.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
@@ -387,6 +432,7 @@ public partial class Editor : Window
     {
         if (!IsInitialized) return;
 
+        if (clips.Count > 0 && StartScreen.Visibility == Visibility.Visible) ShowWorkspace();
         activeTrackIndex = Math.Clamp(activeTrackIndex, 0, sequence.TrackCount - 1);
         AddToTimelineLabel.Text = $"Inserir em V{activeTrackIndex + 1}";
 
@@ -512,6 +558,9 @@ public partial class Editor : Window
                 : "Exportar sequência";
         }
 
+        ExportWarning.Text = adapterPath is null ? "O motor de vídeo não está disponível nesta instalação."
+            : EnginePath is null ? $"Localize o pacote {Vendor} na barra inferior para exportar."
+            : !ExportButton.IsEnabled && !busy ? "Adicione mídia ao modo de saída escolhido." : "";
         CancelButton.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
         CancelButton.IsEnabled = busy && !CancelRequested;
         ShowOutputButton.Visibility = outputFolder is null ? Visibility.Collapsed : Visibility.Visible;
@@ -696,7 +745,7 @@ public partial class Editor : Window
             Status.Text = skipped > 0
                 ? $"{addedItems.Count} vídeo(s) importado(s) ({skipped} ignorado(s))."
                 : shouldInsertOnTimeline
-                    ? $"{addedItems.Count} vídeo(s) adicionado(s) em V{activeTrackIndex + 1}."
+                    ? (addedItems.Count == 1 ? $"Vídeo adicionado em V{activeTrackIndex + 1}." : $"{addedItems.Count} vídeos adicionados em V{activeTrackIndex + 1}.")
                     : $"{addedItems.Count} vídeo(s) na biblioteca. Clique em '+' ou arraste para qualquer faixa (V1, V2…).";
         }
         else if (skipped > 0)
@@ -1064,6 +1113,18 @@ public partial class Editor : Window
         if (e.OriginalSource is TextBoxBase or ComboBox) return;
 
         var modifiers = Keyboard.Modifiers;
+        if (modifiers == ModifierKeys.Control && e.Key == Key.E)
+        {
+            ExportOptionsClick(sender, e);
+            e.Handled = true;
+            return;
+        }
+        if (modifiers == ModifierKeys.None && e.Key == Key.Escape && inspectorView == InspectorView.Export)
+        {
+            CloseExportClick(sender, e);
+            e.Handled = true;
+            return;
+        }
         if (!busy && (modifiers == ModifierKeys.Control || modifiers == (ModifierKeys.Control | ModifierKeys.Shift)) && e.Key == Key.S)
         {
             SaveProject(modifiers.HasFlag(ModifierKeys.Shift));
@@ -1249,7 +1310,7 @@ public partial class Editor : Window
             CustomEngines: customEngines.Count > 0 ? new Dictionary<string, string>(customEngines) : null,
             ExportModeIndex: EditedExportRadio.IsChecked == true ? 2 : BatchExportRadio.IsChecked == true ? 1 : 0,
             QueueWidth: queueOpen && QueueColumn.ActualWidth >= 180 ? QueueColumn.ActualWidth : libraryWidth,
-            InspectorWidth: InspectorColumn.ActualWidth >= 276 ? InspectorColumn.ActualWidth : 324,
+            InspectorWidth: InspectorColumn.ActualWidth >= 276 ? InspectorColumn.ActualWidth : inspectorWidth,
             TimelineHeight: TimelineRow.ActualHeight >= 190 ? TimelineRow.ActualHeight : 236,
             QueueOpen: queueOpen,
             CustomPresets: customPresets.Count > 0 ? customPresets.ToList() : null,

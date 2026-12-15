@@ -25,9 +25,9 @@ internal sealed record UserSettings(
     Dictionary<string, string>? CustomEngines = null,
     int ExportModeIndex = 0,
     double QueueWidth = 248,
-    double InspectorWidth = 316,
-    double TimelineHeight = 236,
-    bool QueueOpen = true,
+    double InspectorWidth = 340,
+    double TimelineHeight = 244,
+    bool QueueOpen = false,
     List<SavedCustomPreset>? CustomPresets = null,
     int BitrateMbps = 0, bool ModelSelected = false);
 

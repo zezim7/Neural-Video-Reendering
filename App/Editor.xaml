@@ -13,8 +13,20 @@
         PreviewKeyDown="EditorKeyDown"
         AllowDrop="True"
         Drop="DropFiles">
+    <Window.Resources>
+        <DrawingImage x:Key="StudioMark">
+            <DrawingImage.Drawing>
+                <DrawingGroup>
+                    <GeometryDrawing Brush="#FFB34F" Geometry="M0,1 H8 L17,18 L13,26 Z"/>
+                    <GeometryDrawing Brush="#FF8638" Geometry="M10,1 H16 L20,9 L17,15 Z"/>
+                    <GeometryDrawing Brush="#FFF1DA" Geometry="M24,1 H32 L19,26 H15 Z"/>
+                </DrawingGroup>
+            </DrawingImage.Drawing>
+        </DrawingImage>
+    </Window.Resources>
+
     <WindowChrome.WindowChrome>
-        <WindowChrome CaptionHeight="46"
+        <WindowChrome CaptionHeight="52"
                       ResizeBorderThickness="6"
                       GlassFrameThickness="0,0,0,1"
                       CornerRadius="8"
@@ -26,31 +38,68 @@
 
     <Grid x:Name="RootGrid" Background="{StaticResource WindowBg}" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
         <Grid.RowDefinitions>
-            <RowDefinition Height="46"/>
+            <RowDefinition Height="52"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="26"/>
         </Grid.RowDefinitions>
 
-        <!-- Window commands -->
-        <Border Grid.Row="0" Background="{StaticResource TitleSurface}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,0,0,1">
-            <Grid>
+        <!-- Keep the editor laid out underneath so imports can immediately fit the timeline. -->
+        <Grid x:Name="StartScreen" Grid.RowSpan="2" Background="{StaticResource WindowBg}" ClipToBounds="True">
+            <Image Source="Assets/Summit.jpg" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
+            <Rectangle>
+                <Rectangle.Fill>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                        <GradientStop Offset="0" Color="#F1090B0D"/>
+                        <GradientStop Offset="0.26" Color="#A3090B0D"/>
+                        <GradientStop Offset="0.61" Color="#00090B0D"/>
+                    </LinearGradientBrush>
+                </Rectangle.Fill>
+            </Rectangle>
+            <Grid Margin="0,52,0,22">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="0.095*"/>
+                    <ColumnDefinition Width="0.905*"/>
                 </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="1" HorizontalAlignment="Left" VerticalAlignment="Center" Width="342">
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                        <Image Source="{StaticResource StudioMark}" Width="63" Height="50" Margin="0,6,16,0"/>
+                        <TextBlock Text="Video NR" FontSize="54" FontFamily="Segoe UI Variable Display, Segoe UI" FontWeight="SemiBold"/>
+                    </StackPanel>
+                    <TextBlock Text="Edição e renderização neural de vídeo" FontSize="17" Foreground="#D6D7D9" Margin="2,1,0,38"/>
+                    <Button x:Name="StartImportButton" AutomationProperties.Name="Importar vídeos" Style="{StaticResource PrimaryButton}" Click="AddFiles" Height="50" Padding="0"
+                            IsEnabled="{Binding IsEnabled, ElementName=TopOpenButton}">
+                        <DockPanel Width="302">
+                            <TextBlock DockPanel.Dock="Right" Text="Ctrl+O" FontWeight="Normal" VerticalAlignment="Center" Opacity="0.75"/>
+                            <Path Data="M0,8 H16 M8,0 V16" Stroke="{StaticResource PrimaryText}" StrokeThickness="1.8" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                            <TextBlock Text="Importar vídeos" FontSize="15"/>
+                        </DockPanel>
+                    </Button>
+                    <Button Click="OpenProjectClick" Height="50" Margin="0,10,0,0" Padding="0" Background="#991F2225" BorderBrush="#596063"
+                            IsEnabled="{Binding IsEnabled, ElementName=ProjectButton}">
+                        <DockPanel Width="302">
+                            <TextBlock DockPanel.Dock="Right" Text="Ctrl+Shift+O" VerticalAlignment="Center" Style="{StaticResource SecondaryText}"/>
+                            <Path Stroke="{StaticResource TextPrimary}" Data="M0,14 V1 H7 L10,4 H18 V14 Z M0,6 H18" StrokeLineJoin="Round"
+                                  StrokeThickness="1.5" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                            <TextBlock Text="Abrir projeto" FontSize="15" FontWeight="SemiBold"/>
+                        </DockPanel>
+                    </Button>
+                    <TextBlock Text="Ou solte vídeos e pastas nesta janela" FontSize="13" Foreground="#B6B9BF" Margin="2,18,0,0"/>
+                </StackPanel>
+            </Grid>
+        </Grid>
 
-                <!-- Left: Emblem + Commands -->
-                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
-                    <Viewbox Width="26" Height="23" Margin="3,0,8,0">
-                        <Canvas Width="30" Height="26">
-                            <Path Fill="{StaticResource Accent}" Data="M0,2 H7 L14,16 L21,2 H28 L16,25 H12 Z"/>
-                            <Path Fill="{StaticResource Accent}" Data="M11,1 L18,5 L11,9 Z"/>
-                        </Canvas>
-                    </Viewbox>
-                    <TextBlock Text="Video NR" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                    <Border Style="{StaticResource Hairline}" Margin="17,0,8,0"/>
-
+        <Grid Grid.Row="0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Border Grid.ColumnSpan="3" Background="{StaticResource TitleSurface}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,0,0,1"
+                    Visibility="{Binding Visibility, ElementName=Workspace}"/>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+                <StackPanel Orientation="Horizontal" Visibility="{Binding Visibility, ElementName=EditorTools}">
+                    <Image Source="{StaticResource StudioMark}" Width="29" Margin="0,0,10,0"/>
+                    <TextBlock Text="Video NR" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center" Margin="0,0,12,0"/>
                     <Button x:Name="ProjectButton" Style="{StaticResource TitleBarButton}" Content="Projeto ▾" Click="OpenSegmentMenu">
                         <Button.ContextMenu>
                             <ContextMenu>
@@ -63,65 +112,77 @@
                             </ContextMenu>
                         </Button.ContextMenu>
                     </Button>
+                    <Border Style="{StaticResource Hairline}"/>
                     <Button x:Name="QueueToggleButton" Style="{StaticResource TitleBarButton}" Click="ToggleQueueClick"
-                            Padding="8,5" Margin="0,0,2,0" ToolTip="Mostrar ou ocultar a biblioteca (Q)">
-                        <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE8A0;" FontSize="13"/>
-                    </Button>
-                    <Button x:Name="TopOpenButton" Style="{StaticResource TitleBarButton}" Click="AddFiles"
-                            Margin="0,0,2,0" ToolTip="Importar vídeos para a biblioteca (Ctrl+O)">
+                            ToolTip="Mostrar ou ocultar a biblioteca (Q)">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE8E5;" FontSize="12" Margin="0,0,6,0"/>
-                            <TextBlock Text="Importar" VerticalAlignment="Center"/>
+                            <Path Stroke="{Binding Foreground, ElementName=QueueToggleButton}" StrokeThickness="1.3" Margin="0,0,7,0"
+                                  Data="M1,2 H16 V14 H1 Z M6,2 V14 M3,5 H4 M3,8 H4" VerticalAlignment="Center"/>
+                            <TextBlock Text="Mídia"/>
                         </StackPanel>
                     </Button>
-                    <Button x:Name="ScreenPrintButton" Style="{StaticResource TitleBarButton}" Click="ScreenPrintClick"
+                    <Button x:Name="TopOpenButton" AutomationProperties.Name="Importar vídeos" Style="{StaticResource TitleBarButton}" Click="AddFiles" ToolTip="Importar vídeos (Ctrl+O)">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Stroke="{StaticResource TextPrimary}" Data="M1,7 H13 M7,1 V13" StrokeThickness="1.5" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                            <TextBlock x:Name="ImportLabel" Text="Importar"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+                    <Button x:Name="ScreenPrintButton" AutomationProperties.Name="Capturar tela" Style="{StaticResource TitleBarButton}" Click="ScreenPrintClick"
                             Margin="0,0,2,0" ToolTip="Capturar tela e aplicar NR (Ctrl+Shift+P)">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE7A8;" FontSize="12" Margin="0,0,6,0"/>
-                            <TextBlock Text="Capturar" VerticalAlignment="Center"/>
+                            <TextBlock Text="Capturar" VerticalAlignment="Center" Visibility="{Binding Visibility, ElementName=StartScreen}"/>
                         </StackPanel>
                     </Button>
-                    <Button x:Name="ImagePrintButton" Style="{StaticResource TitleBarButton}" Click="ImagePrintClick"
+                    <Button x:Name="ImagePrintButton" AutomationProperties.Name="Abrir imagem" Style="{StaticResource TitleBarButton}" Click="ImagePrintClick"
                             ToolTip="Abrir imagem (PNG/JPG/BMP) ou colar (Ctrl+V) e aplicar NR">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Style="{StaticResource IconGlyph}" Text="&#xEB9F;" FontSize="12" Margin="0,0,6,0"/>
-                            <TextBlock Text="Imagem" VerticalAlignment="Center"/>
+                            <TextBlock Text="Imagem" VerticalAlignment="Center" Visibility="{Binding Visibility, ElementName=StartScreen}"/>
+                        </StackPanel>
+                    </Button>
+            </StackPanel>
+            <TextBlock x:Name="ProjectTitle" Grid.Column="1" FontSize="13.5" MaxWidth="185" FontWeight="SemiBold"
+                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center" HorizontalAlignment="Center"
+                       Visibility="{Binding Visibility, ElementName=EditorTools}" IsHitTestVisible="False"/>
+            <StackPanel Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" Orientation="Horizontal">
+                <Button x:Name="SkipStartButton" Style="{StaticResource TitleBarButton}" Click="SkipStartClick" Margin="0,0,16,0"
+                        Content="Abrir editor  →" Foreground="{StaticResource TextPrimary}" Visibility="{Binding Visibility, ElementName=StartScreen}"/>
+                <StackPanel x:Name="EditorTools" Orientation="Horizontal" Visibility="Collapsed" Margin="0,0,15,0" VerticalAlignment="Center">
+                    <Button x:Name="InspectorToggleButton" Style="{StaticResource TitleBarButton}" Click="InspectorToggleClick" ToolTip="Mostrar ou ocultar ajustes de vídeo" Margin="0,0,10,0">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Stroke="{Binding Foreground, ElementName=InspectorToggleButton}" StrokeThickness="1.4" Margin="0,0,8,0"
+                                  Data="M0,2 H4 M8,2 H16 M0,8 H9 M13,8 H16 M0,14 H2 M6,14 H16 M4,0 H8 V4 H4 Z M9,6 H13 V10 H9 Z M2,12 H6 V16 H2 Z"/>
+                            <TextBlock Text="Ajustes" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="ExportOptionsButton" Style="{StaticResource PrimaryButton}" Click="ExportOptionsClick"
+                            WindowChrome.IsHitTestVisibleInChrome="True" Padding="15,7" ToolTip="Configurar exportação (Ctrl+E)">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Stroke="{StaticResource PrimaryText}" StrokeThickness="1.5" Data="M1,10 V14 H15 V10 M8,11 V1 M3,6 L8,1 L13,6" Margin="0,0,8,0"/>
+                            <TextBlock Text="Exportar"/>
                         </StackPanel>
                     </Button>
                 </StackPanel>
+                <Button x:Name="MinimizeButton" Style="{StaticResource CaptionButton}" Click="MinimizeClick" ToolTip="Minimizar">
+                    <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE921;" FontSize="10"/>
+                </Button>
+                <Button x:Name="MaximizeButton" Style="{StaticResource CaptionButton}" Click="MaximizeClick" ToolTip="Maximizar / Restaurar">
+                    <TextBlock x:Name="MaximizeIcon" Style="{StaticResource IconGlyph}" Text="&#xE922;" FontSize="10"/>
+                </Button>
+                <Button x:Name="CloseButton" Style="{StaticResource CloseCaptionButton}" Click="CloseClick" ToolTip="Fechar">
+                    <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE8BB;" FontSize="10"/>
+                </Button>
+            </StackPanel>
+        </Grid>
 
-                <TextBlock Grid.Column="1" Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}"
-                           HorizontalAlignment="Center" VerticalAlignment="Center" Margin="12,0" TextTrimming="CharacterEllipsis"
-                           Style="{StaticResource SecondaryText}" FontSize="12" IsHitTestVisible="False"/>
-                <!-- Right: Engine Indicator + Window Caption Controls -->
-                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,15,0">
-                        <Ellipse x:Name="EngineDot" Width="7" Height="7" Fill="{StaticResource StatusOk}" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                        <TextBlock x:Name="EngineLabel" Text="Motor NR" FontSize="11.5" Style="{StaticResource SecondaryText}" VerticalAlignment="Center"/>
-                        <Button x:Name="EngineButton" Style="{StaticResource TitleBarButton}" Content="Localizar motor"
-                                Visibility="Collapsed" Click="FindEngineClick" Padding="8,4" Margin="6,0,0,0" FontSize="11.5"/>
-                    </StackPanel>
-
-                    <Button x:Name="MinimizeButton" Style="{StaticResource CaptionButton}" Click="MinimizeClick" ToolTip="Minimizar">
-                        <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE921;" FontSize="10"/>
-                    </Button>
-                    <Button x:Name="MaximizeButton" Style="{StaticResource CaptionButton}" Click="MaximizeClick" ToolTip="Maximizar / Restaurar">
-                        <TextBlock x:Name="MaximizeIcon" Style="{StaticResource IconGlyph}" Text="&#xE922;" FontSize="10"/>
-                    </Button>
-                    <Button x:Name="CloseButton" Style="{StaticResource CloseCaptionButton}" Click="CloseClick" ToolTip="Fechar">
-                        <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE8BB;" FontSize="10"/>
-                    </Button>
-                </StackPanel>
-            </Grid>
-        </Border>
-
-        <!-- The viewer and library share a row. The time ruler spans both columns. -->
-        <Grid Grid.Row="1" x:Name="Workspace" SizeChanged="WorkspaceResized">
+        <Grid Grid.Row="1" x:Name="Workspace" Visibility="Hidden" SizeChanged="WorkspaceResized">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition x:Name="QueueColumn" Width="250" MinWidth="202"/>
                 <ColumnDefinition x:Name="QueueSplitterColumn" Width="Auto"/>
                 <ColumnDefinition Width="*" MinWidth="372"/>
-                <ColumnDefinition Width="5"/>
+                <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition x:Name="InspectorColumn" Width="320" MinWidth="292"/>
             </Grid.ColumnDefinitions>
             <Grid.RowDefinitions>
@@ -225,41 +286,18 @@
             <!-- Preview -->
             <Grid Grid.Column="2" Background="{StaticResource ChromeBg}">
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="48"/>
                     <RowDefinition Height="*"/>
-                    <RowDefinition Height="46"/>
+                    <RowDefinition Height="48"/>
                 </Grid.RowDefinitions>
-                <Border Grid.RowSpan="2" Background="{StaticResource ViewportBg}" ClipToBounds="True" MouseLeftButtonUp="PreviewClick">
+                <Border Background="{StaticResource ViewportBg}" ClipToBounds="True" MouseLeftButtonUp="PreviewClick">
                     <Grid>
-                        <Grid.Resources>
-                            <Style TargetType="MediaElement">
-                                <Setter Property="Margin" Value="0,48,0,0"/>
-                            </Style>
-                        </Grid.Resources>
-                        <Border Background="{StaticResource ChromeBg}" Height="48" VerticalAlignment="Top">
-                            <TextBlock Text="Monitor" Margin="14,0" Style="{StaticResource PanelTitle}"/>
-                        </Border>
                         <MediaElement x:Name="Player" LoadedBehavior="Manual" UnloadedBehavior="Close" Stretch="Uniform" ScrubbingEnabled="True"
                                       MediaOpened="MediaReady" MediaFailed="MediaFailure" MediaEnded="MediaFinished"/>
 
                         <MediaElement x:Name="SamplePlayer" LoadedBehavior="Manual" UnloadedBehavior="Close" Stretch="Uniform"
                                       Visibility="Collapsed" MediaEnded="SampleEnded" MediaFailed="SampleFailed" Panel.ZIndex="2"/>
-                        <Button x:Name="SampleButton" Content="Prévia NR" HorizontalAlignment="Right" VerticalAlignment="Top"
-                                Margin="10" Padding="9,5" Panel.ZIndex="3" Click="SampleClick"
-                                ToolTip="Renderizar até 3 segundos da montagem com o NR deste trecho"/>
-                        <Viewbox Stretch="Uniform" StretchDirection="DownOnly" Margin="18,60,18,12" MaxWidth="430" MaxHeight="300">
-                            <StackPanel x:Name="VideoPlaceholder" Width="390" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                <Viewbox Width="172" Height="94" Margin="0,0,0,16" Visibility="{Binding Visibility, ElementName=EmptyOpenButton}">
-                                    <Canvas Width="172" Height="94">
-                                        <Path Stroke="#394451" StrokeThickness="1" Data="M0,12 H33 M139,12 H172 M8,23 H26 M146,23 H164 M8,72 H26 M146,72 H164 M0,83 H33 M139,83 H172"/>
-                                        <Rectangle Canvas.Left="17" Canvas.Top="7" Width="138" Height="80" RadiusX="7" RadiusY="7" Fill="#141F27" Stroke="#435362"/>
-                                        <Path Fill="#294B51" Data="M18,66 L48,40 L83,66 L117,38 L154,61 V80 Q154,86 148,86 H24 Q18,86 18,80 Z"/>
-                                        <Ellipse Canvas.Top="21" Canvas.Left="99" Width="23" Height="23" Fill="{StaticResource Accent}"/>
-                                        <Path Fill="#216459" Data="M18,75 L62,58 L73,62 L104,45 L126,58 L138,55 L154,67 V80 Q154,86 148,86 H24 Q18,86 18,80 Z"/>
-                                        <Path Fill="#102D2F" Data="M18,64 L47,58 L78,71 L104,65 L127,71 L154,64 V80 Q154,86 148,86 H24 Q18,86 18,80 Z"/>
-                                        <Path Stroke="#88C7BF" StrokeThickness="1.6" Data="M26,26 V16 H36 M136,16 H146 V26 M26,68 V78 H36 M136,78 H146 V68"/>
-                                    </Canvas>
-                                </Viewbox>
+                        <Viewbox Stretch="Uniform" StretchDirection="DownOnly" Margin="16" MaxWidth="450" MaxHeight="260">
+                            <StackPanel x:Name="VideoPlaceholder" Width="410" HorizontalAlignment="Center" VerticalAlignment="Center">
                                 <TextBlock x:Name="VideoMessage" Text="Comece com um vídeo" FontSize="21" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap"/>
                                 <TextBlock x:Name="VideoSubMessage" Text="Solte um vídeo aqui ou escolha um arquivo no computador." Style="{StaticResource SecondaryText}"
                                            FontSize="13" TextAlignment="Center" TextWrapping="Wrap" Margin="0,6,0,20"/>
@@ -275,31 +313,41 @@
                             </StackPanel>
                         </Viewbox>
 
-                        <Grid Margin="70,0,106,0" Panel.ZIndex="3" VerticalAlignment="Top">
-                        <Border x:Name="VideoTag" Visibility="Collapsed" Background="{StaticResource OverlayBg}" BorderBrush="{StaticResource BorderControl}"
-                                BorderThickness="1" Padding="8,3" CornerRadius="3" Margin="10" HorizontalAlignment="Left" VerticalAlignment="Top">
-                            <TextBlock x:Name="VideoTagText" Text="Original" FontSize="11" Style="{StaticResource SecondaryText}"/>
-                        </Border>
-                        </Grid>
                     </Grid>
                 </Border>
 
-                <Grid Grid.Row="2" Margin="10,0">
+                <Grid Grid.Row="1" Margin="9,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
-                    <TextBlock x:Name="TimeLabel" Text="00:00:00.000" Foreground="{StaticResource Accent}" Style="{StaticResource MonoText}"
-                               FontSize="14" VerticalAlignment="Center" Margin="4,0,0,0"/>
+                    <StackPanel VerticalAlignment="Center" Margin="6,0,4,0">
+                        <TextBlock x:Name="TimeLabel" Text="00:00:00.000" Foreground="{StaticResource Accent}" Style="{StaticResource MonoText}" FontSize="15"/>
+                        <Border x:Name="VideoTag" Visibility="Collapsed" Margin="0,1,0,0">
+                            <TextBlock x:Name="VideoTagText" Text="Original" FontSize="11" Style="{StaticResource SecondaryText}"/>
+                        </Border>
+                    </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                         <Button x:Name="StepBackFrameButton" Style="{StaticResource TransportButton}" Click="StepBackFrameClick" ToolTip="Quadro anterior (,)" AutomationProperties.Name="Quadro anterior">
                             <Path Fill="{StaticResource TextSecondary}" Data="M1,1 H3 V14 H1 Z M5,7.5 L14,1 V14 Z"/>
                         </Button>
                         <Button x:Name="PlayButton" Style="{StaticResource TransportButton}" Click="PlayClick" Margin="5,0" ToolTip="Reproduzir ou pausar (Espaço)"
                                 AutomationProperties.Name="{Binding Text, ElementName=PlayLabel}">
-                            <Grid>
-                                <TextBlock x:Name="PlayIcon" Style="{StaticResource IconGlyph}" Text="&#xE768;" FontSize="17" FontWeight="Bold"/>
+                            <Grid Width="20" Height="19">
+                                <Path Fill="{StaticResource TextPrimary}" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <Path.Style>
+                                        <Style TargetType="Path">
+                                            <Setter Property="Data" Value="M3,1 L17,9 L3,17 Z"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Text, ElementName=PlayIcon}" Value="&#xE769;">
+                                                    <Setter Property="Data" Value="M3,1 H8 V17 H3 Z M12,1 H17 V17 H12 Z"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Path.Style>
+                                </Path>
+                                <TextBlock Visibility="Collapsed" x:Name="PlayIcon" Style="{StaticResource IconGlyph}" Text="&#xE768;" FontSize="17" FontWeight="Bold"/>
                                 <TextBlock x:Name="PlayLabel" Text="Reproduzir" Visibility="Collapsed"/>
                             </Grid>
                         </Button>
@@ -308,6 +356,8 @@
                         </Button>
                     </StackPanel>
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
+                        <Button x:Name="SampleButton" Content="Prévia NR" Padding="7,5" Margin="0,0,3,0" Click="SampleClick" FontSize="12"
+                                ToolTip="Renderizar até 3 segundos da montagem com o NR deste trecho"/>
                         <Button x:Name="MuteButton" Style="{StaticResource TransportButton}" Click="MuteClick" ToolTip="Silenciar ou ativar áudio (M)" AutomationProperties.Name="Alternar som">
                             <TextBlock x:Name="MuteIcon" Style="{StaticResource IconGlyph}" Text="&#xE767;" FontSize="14"/>
                         </Button>
@@ -318,9 +368,9 @@
                 </Grid>
             </Grid>
 
-            <GridSplitter Grid.Row="1" Grid.ColumnSpan="3" Style="{StaticResource HorizontalHairlineSplitter}" ResizeDirection="Rows"/>
+            <GridSplitter Grid.Row="1" Grid.ColumnSpan="5" Style="{StaticResource HorizontalHairlineSplitter}" ResizeDirection="Rows"/>
 
-            <Border x:Name="TimelineDeck" Grid.Row="2" Grid.ColumnSpan="3" Background="{StaticResource ChromeBg}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0" Padding="0">
+            <Border x:Name="TimelineDeck" Grid.Row="2" Grid.ColumnSpan="5" Background="{StaticResource ChromeBg}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0" Padding="0">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -349,7 +399,7 @@
                             </Button>
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="Timeline" Style="{StaticResource PanelTitle}" Margin="1,0,6,0"/>
+                            <TextBlock Text="Montagem" Width="80" Style="{StaticResource PanelTitle}" Margin="1,0,6,0"/>
                             <Border Style="{StaticResource Hairline}"/>
                             <Button x:Name="UndoButton" Style="{StaticResource IconButton}" Click="UndoClick" Padding="7,6" Margin="0,0,1,1" ToolTip="Desfazer (Ctrl+Z)">
                                 <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE7A7;" FontSize="13"/>
@@ -382,7 +432,7 @@
                     <Border Grid.Row="1" Background="{StaticResource RecessedBg}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,1" ClipToBounds="True">
                         <Grid>
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="108"/>
+                                <ColumnDefinition Width="120"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
                             <Grid.RowDefinitions>
@@ -467,7 +517,7 @@
                     <DockPanel Grid.Row="2" Margin="14,7,9,7">
                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
                             <TextBlock x:Name="TrimLabel" Style="{StaticResource SecondaryText}" FontSize="11.5" VerticalAlignment="Center" Margin="10,0,12,0"/>
-                            <Button x:Name="MarkStartButton" Content="Início" FontFamily="{StaticResource MonoFont}" Click="MarkStartClick" Padding="7,5" FontSize="11.5" Margin="0,0,4,0" ToolTip="Aparar início do clipe selecionado na agulha (I)"/>
+                            <Button x:Name="MarkStartButton" Content="Início" Click="MarkStartClick" Padding="7,5" FontSize="12" Margin="0,0,4,0" ToolTip="Aparar início do clipe selecionado na agulha (I)"/>
                             <TextBox x:Name="StartTime" Tag="start" Style="{StaticResource TimecodeBox}" AutomationProperties.Name="Início do trecho"
                                      ToolTip="Início no vídeo fonte (HH:MM:SS.mmm · Enter para aplicar)"
                                      LostKeyboardFocus="TimecodeLostFocus" KeyDown="TimecodeKeyDown"/>
@@ -475,7 +525,7 @@
                             <TextBox x:Name="EndTime" Tag="end" Style="{StaticResource TimecodeBox}" AutomationProperties.Name="Fim do trecho"
                                      ToolTip="Fim no vídeo fonte (HH:MM:SS.mmm · Enter para aplicar)"
                                      LostKeyboardFocus="TimecodeLostFocus" KeyDown="TimecodeKeyDown"/>
-                            <Button x:Name="MarkEndButton" Content="Fim" FontFamily="{StaticResource MonoFont}" Click="MarkEndClick" Padding="7,5" FontSize="11.5" Margin="4,0,4,0" ToolTip="Aparar fim do clipe selecionado na agulha (O)"/>
+                            <Button x:Name="MarkEndButton" Content="Fim" Click="MarkEndClick" Padding="7,5" FontSize="11.5" Margin="4,0,4,0" ToolTip="Aparar fim do clipe selecionado na agulha (O)"/>
                             <Button x:Name="ResetTrimButton" Style="{StaticResource IconButton}" Click="ResetTrim" Padding="7,5" ToolTip="Restaurar duração completa do vídeo neste clipe">
                                 <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE72C;" FontSize="11"/>
                             </Button>
@@ -486,30 +536,24 @@
                 </Grid>
             </Border>
 
-            <GridSplitter Grid.Column="3" Grid.RowSpan="3" Style="{StaticResource HairlineSplitter}" ResizeDirection="Columns"/>
+            <GridSplitter x:Name="InspectorSplitter" Grid.Column="3" Width="5" Style="{StaticResource HairlineSplitter}" ResizeDirection="Columns"/>
 
-            <!-- Export stays reachable while adjustment controls scroll together. -->
-            <Border Grid.Column="4" Grid.RowSpan="3" Background="{StaticResource ChromeBg}">
-                <DockPanel>
-                    <Border DockPanel.Dock="Top" Height="48" Padding="15,0" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,0,0,1">
+            <Grid x:Name="InspectorPane" Grid.Column="4" Background="{StaticResource ChromeBg}">
+                <DockPanel x:Name="ExportPane" Visibility="Collapsed">
+                    <Border DockPanel.Dock="Top" Height="48" Padding="16,0" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,0,0,1">
                         <DockPanel>
-                            <CheckBox x:Name="NrSwitch" DockPanel.Dock="Right" IsChecked="True" Style="{StaticResource Switch}" Click="ToggleNr"
-                                      AutomationProperties.Name="Ativar melhoria NR"/>
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <Path Data="M0,3 H3 M7,3 H16 M0,9 H9 M13,9 H16 M0,15 H6 M10,15 H16 M4,1 H6 V5 H4 Z M10,7 H12 V11 H10 Z M7,13 H9 V17 H7 Z"
-                                      Stroke="{StaticResource Accent}" StrokeThickness="1.3" Margin="0,0,10,0"/>
-                                <TextBlock Text="Renderização neural" Style="{StaticResource PanelTitle}"/>
-                            </StackPanel>
+                            <Button x:Name="CloseExportButton" DockPanel.Dock="Right" Click="CloseExportClick" Style="{StaticResource IconButton}"
+                                    ToolTip="Voltar aos ajustes (Esc)" AutomationProperties.Name="Fechar exportação">
+                                <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE8BB;"/>
+                            </Button>
+                            <TextBlock Text="Exportar vídeo" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center"/>
                         </DockPanel>
                     </Border>
-                    <Border DockPanel.Dock="Bottom" Padding="15,12,15,14" Background="{StaticResource SurfaceBg}"
-                            BorderBrush="{StaticResource BorderControl}" BorderThickness="0,1,0,0">
+                    <Button x:Name="ExportButton" Content="Exportar sequência" Style="{StaticResource PrimaryButton}" Click="ExportClick"
+                            Height="40" Margin="16" DockPanel.Dock="Bottom"/>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="16,16,16,0">
                         <StackPanel>
-                            <DockPanel Margin="0,0,0,10">
-                                <TextBlock DockPanel.Dock="Right" Text="MP4" FontSize="12" Style="{StaticResource MonoText}"
-                                           Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center"/>
-                                <TextBlock Text="Exportação" Style="{StaticResource PanelTitle}"/>
-                            </DockPanel>
+                            <TextBlock Text="Saída em MP4" Style="{StaticResource SectionLabel}" Margin="0,0,0,8"/>
                             <Border Background="{StaticResource RecessedBg}" Padding="3" CornerRadius="5">
                                 <UniformGrid Rows="1">
                                     <RadioButton x:Name="SequenceExportRadio" Content="Sequência" GroupName="ExportModeGroup" IsChecked="True" Padding="3,5" Style="{StaticResource SegmentedOption}" Checked="ExportModeChanged" ToolTip="Renderizar composição das faixas e unir em 1 MP4 final"/>
@@ -517,7 +561,8 @@
                                     <RadioButton x:Name="BatchExportRadio" Content="Originais" GroupName="ExportModeGroup" Padding="3,5" Style="{StaticResource SegmentedOption}" Checked="ExportModeChanged" ToolTip="Exportar cada vídeo da biblioteca separadamente"/>
                                 </UniformGrid>
                             </Border>
-                            <TextBlock x:Name="ExportModeHint" Style="{StaticResource SecondaryText}" FontSize="11.5" Margin="1,4,0,11" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="ExportModeHint" Style="{StaticResource SecondaryText}" FontSize="11.5" Margin="1,9,0,14" TextWrapping="Wrap"/>
+                            <TextBlock Text="Codec e taxa de vídeo" Style="{StaticResource SectionLabel}" Margin="0,12,0,7"/>
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="112"/>
@@ -531,34 +576,32 @@
                                 </Border>
                                 <ComboBox x:Name="QualityPicker" Grid.Column="1" Margin="8,0,0,0" ToolTip="Taxa de vídeo em Mbps" AutomationProperties.Name="Taxa de vídeo"/>
                             </Grid>
-                            <TextBlock x:Name="Estimate" Style="{StaticResource SecondaryText}" FontSize="11.5" Margin="1,7,0,6" TextWrapping="Wrap"/>
-                            <ProgressBar x:Name="Progress" Height="3" Minimum="0" Maximum="10000" Margin="0,0,0,7"/>
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <Button x:Name="ExportButton" Content="Exportar sequência" Style="{StaticResource PrimaryButton}" Click="ExportClick" Height="37"/>
-                                <Button x:Name="CancelButton" Grid.Column="1" Content="Cancelar" Click="CancelWork" Style="{StaticResource DangerButton}"
-                                        Margin="8,0,0,0" Height="37" Visibility="Collapsed"/>
-                            </Grid>
+                            <TextBlock x:Name="Estimate" Style="{StaticResource SecondaryText}" FontSize="11.5" Margin="1,10,0,12" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="ExportWarning" Foreground="{StaticResource StatusWarn}" Margin="0,12" TextWrapping="Wrap" FontSize="12"/>
                         </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+                <DockPanel x:Name="AdjustmentsPane">
+                    <Border DockPanel.Dock="Top" Height="48" Padding="15,0" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,0,0,1">
+                        <DockPanel>
+                            <CheckBox x:Name="NrSwitch" DockPanel.Dock="Right" IsChecked="True" Style="{StaticResource Switch}" Click="ToggleNr"
+                                      AutomationProperties.Name="Ativar melhoria NR"/>
+                            <TextBlock Text="Aprimoramento NR" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center"/>
+                        </DockPanel>
                     </Border>
-
-                    <ScrollViewer x:Name="AdjustmentsScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="14,13,14,12">
+                    <ScrollViewer x:Name="AdjustmentsScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="16,0,16,12">
                         <StackPanel>
-                            <!-- Scope Switcher: Global vs Selected Segment -->
-                            <Border Background="{StaticResource RecessedBg}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1" CornerRadius="4" Padding="2" Margin="0,0,0,12">
+                            <Border BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,0,0,1" Margin="0,0,0,16">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="*"/>
                                     </Grid.ColumnDefinitions>
-                                    <RadioButton x:Name="GlobalScopeRadio" Grid.Column="0" Content="Global" GroupName="NrScopeGroup" IsChecked="True"
-                                                 HorizontalContentAlignment="Center" Style="{StaticResource SegmentedOption}" Checked="NrScopeChanged"
+                                    <RadioButton x:Name="GlobalScopeRadio" Grid.Column="0" Content="Sequência" GroupName="NrScopeGroup" IsChecked="True"
+                                                 HorizontalContentAlignment="Center" Style="{StaticResource ScopeTab}" Checked="NrScopeChanged"
                                                  ToolTip="Perfil NR padrão usado por toda a sequência"/>
                                     <RadioButton x:Name="SegmentScopeRadio" Grid.Column="1" Content="Trecho atual" GroupName="NrScopeGroup"
-                                                 HorizontalContentAlignment="Center" Style="{StaticResource SegmentedOption}" Checked="NrScopeChanged"
+                                                 HorizontalContentAlignment="Center" Style="{StaticResource ScopeTab}" Checked="NrScopeChanged"
                                                  ToolTip="Personalizar NR exclusivamente para o segmento selecionado na timeline"/>
                                 </Grid>
                             </Border>
@@ -576,11 +619,11 @@
                                 </DockPanel>
                             </Border>
 
-                            <TextBlock Text="Modelo NR" Style="{StaticResource SectionLabel}" Margin="0,0,0,6"/>
+                            <TextBlock Text="Modelo" Style="{StaticResource SectionLabel}" Margin="0,0,0,6"/>
                             <ComboBox x:Name="NrVersion" DisplayMemberPath="Label" SelectionChanged="ChangeVersion" AutomationProperties.Name="Versão do NR"/>
 
                             <TextBlock x:Name="AmdResolutionHint" Style="{StaticResource SecondaryText}" Text="AMD processa o NR em até 1080p." TextWrapping="Wrap" Margin="0,4,0,0" Visibility="Collapsed"/>
-                            <DockPanel Margin="0,10,0,5">
+                            <DockPanel Margin="0,13,0,7">
                                 <Button x:Name="SavePresetButton" DockPanel.Dock="Right" Style="{StaticResource SubtleButton}" Padding="5,1" FontSize="12"
                                         Click="SaveCustomPresetClick" ToolTip="Salvar ajuste atual como preset personalizado">
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -619,8 +662,8 @@
                             <ItemsControl x:Name="LayerCards">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Border Background="{StaticResource SurfaceBg}" BorderBrush="{StaticResource BorderSubtle}"
-                                                BorderThickness="1" CornerRadius="4" Margin="0,0,0,6" Padding="10,8">
+                                        <Border Background="{StaticResource ChromeBg}" BorderBrush="{StaticResource BorderSubtle}"
+                                                BorderThickness="0,1,0,0" Margin="0,0,0,6" Padding="2,7">
                                             <StackPanel>
                                                 <DockPanel LastChildFill="True">
                                                     <CheckBox DockPanel.Dock="Right" IsChecked="{Binding Enabled, Mode=TwoWay}" Style="{StaticResource Switch}"
@@ -637,7 +680,7 @@
                                                         <DockPanel>
                                                             <TextBlock DockPanel.Dock="Left" Text="{Binding Chevron}" FontSize="12" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" Margin="0,0,7,0"/>
                                                             <StackPanel>
-                                                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="12"/>
+                                                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13"/>
                                                                 <TextBlock Text="{Binding Summary}" Style="{StaticResource SecondaryText}" FontSize="11"/>
                                                             </StackPanel>
                                                         </DockPanel>
@@ -652,25 +695,25 @@
                                                                   Width="102" HorizontalAlignment="Right" Padding="9,4,22,4" AutomationProperties.Name="Resolução interna da camada"/>
                                                     </DockPanel>
                                                     <DockPanel Height="30">
-                                                        <TextBlock Text="Intensidade" Style="{StaticResource SecondaryText}" FontSize="12" Width="74" VerticalAlignment="Center"/>
+                                                        <TextBlock Text="Intensidade" Style="{StaticResource SecondaryText}" FontSize="12.5" Width="78" VerticalAlignment="Center"/>
                                                         <TextBlock DockPanel.Dock="Right" Text="{Binding IntensityValue}" Style="{StaticResource MonoText}"
-                                                                   Foreground="{StaticResource Accent}" FontSize="12" Width="40" TextAlignment="Right" VerticalAlignment="Center"/>
+                                                                   Foreground="{StaticResource TextPrimary}" FontSize="12" Width="42" TextAlignment="Right" VerticalAlignment="Center"/>
                                                         <Slider Minimum="0" Maximum="1" Value="{Binding Intensity, Mode=TwoWay}" Tag="Intensity" VerticalAlignment="Center"
                                                                 TickFrequency="0.01" IsSnapToTickEnabled="True" PreviewMouseDoubleClick="SliderResetDoubleClick"
                                                                 ToolTip="Duplo-clique para restaurar 1,00" AutomationProperties.Name="Intensidade"/>
                                                     </DockPanel>
                                                     <DockPanel Height="30">
-                                                        <TextBlock Text="Tom" Style="{StaticResource SecondaryText}" FontSize="12" Width="74" VerticalAlignment="Center"/>
+                                                        <TextBlock Text="Tom" Style="{StaticResource SecondaryText}" FontSize="12.5" Width="78" VerticalAlignment="Center"/>
                                                         <TextBlock DockPanel.Dock="Right" Text="{Binding ToneValue}" Style="{StaticResource MonoText}"
-                                                                   Foreground="{StaticResource Accent}" FontSize="12" Width="40" TextAlignment="Right" VerticalAlignment="Center"/>
+                                                                   Foreground="{StaticResource TextPrimary}" FontSize="12" Width="42" TextAlignment="Right" VerticalAlignment="Center"/>
                                                         <Slider Minimum="0" Maximum="1" Value="{Binding Tone, Mode=TwoWay}" Tag="Tone" VerticalAlignment="Center"
                                                                 TickFrequency="0.01" IsSnapToTickEnabled="True" PreviewMouseDoubleClick="SliderResetDoubleClick"
                                                                 ToolTip="Duplo-clique para restaurar 1,00" AutomationProperties.Name="Tom"/>
                                                     </DockPanel>
                                                     <DockPanel Height="30">
-                                                        <TextBlock Text="Estrutura" Style="{StaticResource SecondaryText}" FontSize="12" Width="74" VerticalAlignment="Center"/>
+                                                        <TextBlock Text="Estrutura" Style="{StaticResource SecondaryText}" FontSize="12.5" Width="78" VerticalAlignment="Center"/>
                                                         <TextBlock DockPanel.Dock="Right" Text="{Binding StructureValue}" Style="{StaticResource MonoText}"
-                                                                   Foreground="{StaticResource Accent}" FontSize="12" Width="40" TextAlignment="Right" VerticalAlignment="Center"/>
+                                                                   Foreground="{StaticResource TextPrimary}" FontSize="12" Width="42" TextAlignment="Right" VerticalAlignment="Center"/>
                                                         <Slider Minimum="0" Maximum="1" Value="{Binding Structure, Mode=TwoWay}" Tag="Structure" VerticalAlignment="Center"
                                                                 TickFrequency="0.01" IsSnapToTickEnabled="True" PreviewMouseDoubleClick="SliderResetDoubleClick"
                                                                 ToolTip="Duplo-clique para restaurar 1,00" AutomationProperties.Name="Estrutura"/>
@@ -691,19 +734,29 @@
                         </StackPanel>
                     </ScrollViewer>
                 </DockPanel>
-            </Border>
+            </Grid>
         </Grid>
 
-        <!-- Minimal Status Strip -->
+        <!-- Keep cancellation available regardless of the active panel. -->
         <Border Grid.Row="2" Background="{StaticResource StatusBarBg}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,1,0,0" Padding="12,0">
             <DockPanel LastChildFill="True">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" DockPanel.Dock="Right" Margin="18,0,2,0">
+                    <Ellipse x:Name="EngineDot" Width="7" Height="7" Fill="{StaticResource StatusOk}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <TextBlock x:Name="EngineLabel" Text="Motor NR" FontSize="11.5" Style="{StaticResource SecondaryText}" VerticalAlignment="Center"/>
+                    <Button x:Name="EngineButton" Style="{StaticResource TitleBarButton}" Content="Localizar motor"
+                            Visibility="Collapsed" Click="FindEngineClick" Padding="8,4" Margin="6,0,0,0" FontSize="11.5"/>
+                </StackPanel>
+                <Button x:Name="CancelButton" DockPanel.Dock="Right" Content="Cancelar" Click="CancelWork" Style="{StaticResource DangerButton}"
+                        Margin="12,1" Padding="9,0" Visibility="Collapsed" FontSize="12"/>
+                <ProgressBar x:Name="Progress" DockPanel.Dock="Right" Width="145" Height="4" Minimum="0" Maximum="10000"
+                             Visibility="{Binding Visibility, ElementName=CancelButton}"/>
                 <Button x:Name="ShowOutputButton" DockPanel.Dock="Right" Style="{StaticResource SubtleButton}" Padding="8,2" Click="OpenOutput" Visibility="Collapsed" FontSize="11">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE838;" FontSize="11" Foreground="{StaticResource Accent}" Margin="0,0,6,0"/>
                         <TextBlock Text="Abrir pasta de saída" Foreground="{StaticResource Accent}" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Button>
-                <TextBlock x:Name="HeaderClipInfo" DockPanel.Dock="Right" MaxWidth="400" Style="{StaticResource MutedText}" FontSize="11.5"
+                <TextBlock x:Name="HeaderClipInfo" DockPanel.Dock="Right" MaxWidth="300" Style="{StaticResource MutedText}" FontSize="11.5"
                            VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="14,0,2,0"/>
                 <TextBlock x:Name="Status" Text="Pronto." Style="{StaticResource SecondaryText}" FontSize="11" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
             </DockPanel>

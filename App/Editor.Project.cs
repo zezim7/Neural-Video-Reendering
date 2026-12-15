@@ -79,7 +79,7 @@ public partial class Editor
     {
         var label = projectFile == null ? "Sem título" : Path.GetFileName(projectFile);
         Title = $"{label}  —  Video NR" + (projectDirty ? " *" : "");
-        ProjectButton.Content = "Projeto ▾";
+        ProjectTitle.Text = label + (projectDirty ? " *" : "");
         ProjectButton.ToolTip = Title;
     }
 
@@ -247,6 +247,7 @@ public partial class Editor
             Queue.SelectedIndex = clips.Count == 0 ? -1 : 0;
             FitTimelineToViewport(true);
             SyncAfterSequenceMutation();
+            ShowWorkspace();
             projectFile = recovering ? null : path;
             recoveredFrom = recovering ? path : null;
             Status.Text = recovering ? "Montagem recuperada. Salve o projeto." : $"Projeto aberto • {Path.GetFileName(path)}";
