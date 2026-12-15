@@ -65,6 +65,7 @@ public partial class Editor
     {
         if (applyingProject || !IsLoaded) return;
         if (!projectDirty && projectFile == null && clips.Count == 0 && sequence.IsEmpty && !history.CanUndo) return;
+        EndPreview();
         projectDirty = true;
         if (!recoveryTimer.IsEnabled && settingsPath == null) recoveryTimer.Start();
         RefreshProjectName();
@@ -198,6 +199,10 @@ public partial class Editor
         try
         {
             UnloadMedia();
+            waveCancellation?.Cancel();
+            waveforms.Clear();
+            proxies.Clear();
+            TryDeleteDirectory(previewFolder);
             EndGesture();
             FinishRecovery();
             history.Clear();
@@ -213,6 +218,7 @@ public partial class Editor
             }
             editingSegmentScope = false;
             GlobalScopeRadio.IsChecked = true;
+            if (WaveMenu.IsChecked) _ = ReadWaveformsAsync();
             SetGlobal(doc.Global);
             NrVersion.SelectedIndex = Array.FindIndex(NrLayer.Models, m => m.Tag == doc.Model);
             QualityPicker.SelectedIndex = Array.IndexOf(ExportQuality.Choices, doc.Mbps);

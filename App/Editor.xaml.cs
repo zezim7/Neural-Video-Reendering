@@ -367,6 +367,11 @@ public partial class Editor : Window
 
         QueueTitle.Text = $"Biblioteca · {clips.Count}";
         EmptyQueue.Visibility = clips.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        var proxySource = SelectedSegment?.SourcePath ?? clip?.Path;
+        ProxyMenu.IsEnabled = !busy && proxySource != null && !sequence.IsEmpty;
+        ProxyMenu.Header = proxySource != null && proxies.ContainsKey(proxySource)
+            ? "Usar original do clipe selecionado" : "Criar proxy do clipe selecionado";
+        SampleButton.Visibility = sequence.IsEmpty ? Visibility.Collapsed : Visibility.Visible;
         Queue.IsEnabled = ProjectButton.IsEnabled = QualityPicker.IsEnabled = !busy;
         if (!busy) RefreshEstimate();
         TopOpenButton.IsEnabled = AddButton.IsEnabled = EmptyOpenButton.IsEnabled = EngineButton.IsEnabled
@@ -539,7 +544,7 @@ public partial class Editor : Window
         {
             VideoTag.Visibility = Visibility.Visible;
             var nr = !string.IsNullOrEmpty(s.Segment.NrBadge) ? $" · {s.Segment.NrBadge}" : "";
-            VideoTagText.Text = $"V{s.Segment.TrackIndex + 1} · {s.Segment.SourceName}{nr}";
+            VideoTagText.Text = $"V{s.Segment.TrackIndex + 1} · {s.Segment.SourceName}{nr}" + (usingProxy ? " · Proxy" : "");
             return;
         }
 
@@ -626,6 +631,7 @@ public partial class Editor : Window
             _ = HydrateThumbnailAsync(item);
         }
 
+        if (addedItems.Count > 0 && WaveMenu.IsChecked) _ = ReadWaveformsAsync();
         if (shouldInsertOnTimeline && allResolved.Count > 0)
         {
 
@@ -1238,7 +1244,9 @@ public partial class Editor : Window
             lifetimeCts.Cancel();
             lifetimeCts.Dispose();
             clock.Stop();
+            EndPreview();
             Player.Close();
+            TryDeleteDirectory(previewFolder);
         }
         base.OnClosing(e);
     }

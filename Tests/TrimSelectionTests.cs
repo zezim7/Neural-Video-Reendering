@@ -554,6 +554,8 @@ try
         var mergedMixedMp4 = Path.Combine(tempDir, "merged-mixed-av.mp4");
         EncodeAudioVideoMp4(greenImg, segAvMp4, frameCount: 15, fps: 30);
         VideoConcatenator.Concatenate([seg1Mp4, segAvMp4], mergedMixedMp4, preferHevc: false, null, CancellationToken.None);
+        var peaks = AudioPeaks.Read(segAvMp4, CancellationToken.None);
+        AssertTrue(peaks.Length >= 20 && peaks.Take(4).Max() < 15 && peaks.Max() > 60, "Waveform reflects quiet intro and tone");
         var proxyFile = Path.Combine(tempDir, "proxy.mp4");
         VideoConcatenator.MakeProxy(segAvMp4, proxyFile, _ => { }, CancellationToken.None);
         AssertTrue(MediaFoundationFrameCodec.TryProbe(proxyFile) is { HasAudio: true }, "Proxy retains audio");

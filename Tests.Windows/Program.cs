@@ -62,6 +62,17 @@ internal static class Program
                 throw new InvalidOperationException("O comparador deve identificar a referência sem NR.");
             Snapshot(preview, "print-preview.png");
             preview.Close();
+            var project = Path.Combine(dir, "Projeto de edição.vnr");
+            if (!editor.WriteDocument(project)) throw new InvalidOperationException("Falha na gravação do projeto.");
+            editor.ClearButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            if (editor.Queue.Items.Count != 0) throw new InvalidOperationException("Limpar manteve clipes.");
+            editor.UndoButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            if (editor.Queue.Items.Count != 1 || editor.ExportButton.Content?.ToString() != "Exportar trechos (2)")
+                throw new InvalidOperationException("Desfazer não restaurou a biblioteca e os cortes.");
+            editor.ClearButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            editor.LoadProject(project);
+            if (editor.Queue.Items.Count != 1 || editor.ExportButton.Content?.ToString() != "Exportar trechos (2)")
+                throw new InvalidOperationException("O projeto não restaurou as duas faixas.");
             editor.Close();
         }
         finally

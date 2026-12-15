@@ -732,6 +732,7 @@ public partial class Editor
             var colorBar = new Border { Background = stripeBrush };
             Grid.SetRow(colorBar, 0);
             cardGrid.Children.Add(colorBar);
+            DrawWaveform(cardGrid, seg, blockWidth, stripeBrush);
 
             if (blockWidth >= 24)
             {
@@ -931,7 +932,9 @@ public partial class Editor
         {
             SplitButton.IsEnabled = !busy && CanSplitAt(timelinePosition);
             var hasEngine = !busy && adapterPath is not null && EnginePath is not null;
-            FramePrintButton.IsEnabled = hasEngine && (sequence.LocateCompositionAt(timelinePosition) is not null || sequence.IsEmpty && clip is not null);
+            var located = hasEngine && sequence.LocateCompositionAt(timelinePosition) != null;
+            SampleButton.IsEnabled = located || previewPath != null;
+            FramePrintButton.IsEnabled = located || (hasEngine && sequence.IsEmpty && clip is not null);
         }
     }
 

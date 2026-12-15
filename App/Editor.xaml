@@ -60,6 +60,9 @@
                                 <MenuItem Header="Abrir projeto…" InputGestureText="Ctrl+Shift+O" Click="OpenProjectClick"/>
                                 <MenuItem Header="Salvar projeto" InputGestureText="Ctrl+S" Click="SaveProjectClick"/>
                                 <MenuItem Header="Salvar projeto como…" InputGestureText="Ctrl+Shift+S" Click="SaveProjectAsClick"/>
+                                <Separator/>
+                                <MenuItem x:Name="ProxyMenu" Header="Criar proxy do clipe selecionado" Click="ProxyClick"/>
+                                <MenuItem x:Name="WaveMenu" Header="Mostrar formas de onda" IsCheckable="True" Click="ToggleWaveforms"/>
                             </ContextMenu>
                         </Button.ContextMenu>
                     </Button>
@@ -235,6 +238,11 @@
                         <MediaElement x:Name="Player" LoadedBehavior="Manual" UnloadedBehavior="Close" Stretch="Uniform" ScrubbingEnabled="True"
                                       MediaOpened="MediaReady" MediaFailed="MediaFailure" MediaEnded="MediaFinished"/>
 
+                        <MediaElement x:Name="SamplePlayer" LoadedBehavior="Manual" UnloadedBehavior="Close" Stretch="Uniform"
+                                      Visibility="Collapsed" MediaEnded="SampleEnded" MediaFailed="SampleFailed" Panel.ZIndex="2"/>
+                        <Button x:Name="SampleButton" Content="Prévia NR" HorizontalAlignment="Right" VerticalAlignment="Top"
+                                Margin="10" Padding="9,5" Panel.ZIndex="3" Click="SampleClick"
+                                ToolTip="Renderizar até 3 segundos da montagem com o NR deste trecho"/>
                         <StackPanel x:Name="VideoPlaceholder" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24">
                             <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE714;" FontSize="26" Foreground="{StaticResource TextMuted}" Margin="0,0,0,10"/>
                             <TextBlock x:Name="VideoMessage" Text="Arraste vídeos ou imagens" FontSize="15" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap"/>

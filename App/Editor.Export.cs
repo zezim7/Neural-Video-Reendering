@@ -272,6 +272,7 @@ public partial class Editor
             Dispatcher.BeginInvoke(() => ReportSequenceProgress(label, value));
             return;
         }
+        if (!busy) return;
         var clamped = Math.Clamp(value, 0, 10000);
         Progress.Value = clamped;
         TaskbarInfo.ProgressState = TaskbarItemProgressState.Normal;
