@@ -11,7 +11,7 @@ internal static class WindowDarkMode
     private const int DwmwaWindowCornerPreference = 33;
     private const int DwmwaBorderColor = 34;
     private const int DwmwcpRound = 2;
-    private const int DarkroomBorderBgr = 0x002E2E2E;
+    private const int DarkroomBorderBgr = 0x00362E2A;
 
     [DllImport("dwmapi.dll", PreserveSig = true)]
     private static extern int DwmSetWindowAttribute(nint hwnd, int attribute, ref int value, int size);

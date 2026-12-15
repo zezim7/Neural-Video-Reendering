@@ -7,50 +7,57 @@
     <FontFamily x:Key="MonoFont">Cascadia Mono, Consolas</FontFamily>
     <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
 
-    <!-- Achromatic Darkroom Surface Palette -->
-    <SolidColorBrush x:Key="WindowBg" Color="#141414"/>
-    <SolidColorBrush x:Key="ChromeBg" Color="#1B1B1B"/>
-    <SolidColorBrush x:Key="SurfaceBg" Color="#202020"/>
-    <SolidColorBrush x:Key="SurfaceHover" Color="#292929"/>
-    <SolidColorBrush x:Key="ControlBg" Color="#262626"/>
-    <SolidColorBrush x:Key="ControlHover" Color="#313131"/>
-    <SolidColorBrush x:Key="RecessedBg" Color="#111111"/>
-    <SolidColorBrush x:Key="ViewportBg" Color="#0B0B0B"/>
-    <SolidColorBrush x:Key="StatusBarBg" Color="#161616"/>
+    <!-- Workspace surfaces -->
+    <SolidColorBrush x:Key="WindowBg" Color="#0D0F12"/>
+    <SolidColorBrush x:Key="ChromeBg" Color="#171A1F"/>
+    <SolidColorBrush x:Key="SurfaceBg" Color="#1D2127"/>
+    <SolidColorBrush x:Key="SurfaceHover" Color="#272C33"/>
+    <SolidColorBrush x:Key="ControlBg" Color="#252A32"/>
+    <SolidColorBrush x:Key="ControlHover" Color="#323943"/>
+    <SolidColorBrush x:Key="RecessedBg" Color="#101318"/>
+    <SolidColorBrush x:Key="ViewportBg" Color="#090B0E"/>
+    <SolidColorBrush x:Key="StatusBarBg" Color="#12151A"/>
 
     <!-- Hairline Borders -->
-    <SolidColorBrush x:Key="BorderSubtle" Color="#14FFFFFF"/>
-    <SolidColorBrush x:Key="BorderControl" Color="#1EFFFFFF"/>
-    <SolidColorBrush x:Key="BorderStrong" Color="#2EFFFFFF"/>
+    <SolidColorBrush x:Key="BorderSubtle" Color="#2A2E36"/>
+    <SolidColorBrush x:Key="BorderControl" Color="#343B45"/>
+    <SolidColorBrush x:Key="BorderStrong" Color="#566271"/>
 
     <!-- Text Hierarchy -->
-    <SolidColorBrush x:Key="TextPrimary" Color="#F0F0F0"/>
-    <SolidColorBrush x:Key="TextSecondary" Color="#9A9A9A"/>
-    <SolidColorBrush x:Key="TextMuted" Color="#969696"/>
+    <SolidColorBrush x:Key="TextPrimary" Color="#EDF1F6"/>
+    <SolidColorBrush x:Key="TextSecondary" Color="#B0B9C6"/>
+    <SolidColorBrush x:Key="TextMuted" Color="#909CAA"/>
 
-    <!-- Monochrome Primary Action -->
-    <SolidColorBrush x:Key="PrimaryFill" Color="#ECECEC"/>
-    <SolidColorBrush x:Key="PrimaryHover" Color="#FFFFFF"/>
-    <SolidColorBrush x:Key="PrimaryText" Color="#121212"/>
+    <!-- Primary action -->
+    <SolidColorBrush x:Key="PrimaryFill" Color="#64E6C4"/>
+    <SolidColorBrush x:Key="PrimaryHover" Color="#8CEED6"/>
+    <SolidColorBrush x:Key="PrimaryText" Color="#09211D"/>
 
-    <!-- Optical Amber Precision Accent -->
-    <SolidColorBrush x:Key="Accent" Color="#E09A24"/>
-    <SolidColorBrush x:Key="AccentHover" Color="#F0AE3C"/>
-    <SolidColorBrush x:Key="AccentSubtle" Color="#2B2110"/>
-    <SolidColorBrush x:Key="AccentRangeFill" Color="#38E09A24"/>
+    <!-- Selection and guides -->
+    <SolidColorBrush x:Key="Accent" Color="#64E6C4"/>
+    <SolidColorBrush x:Key="AccentHover" Color="#8CEED6"/>
+    <SolidColorBrush x:Key="AccentSubtle" Color="#1D3937"/>
+    <SolidColorBrush x:Key="AccentRangeFill" Color="#3864E6C4"/>
 
     <!-- Controls & Semantic Status -->
-    <SolidColorBrush x:Key="SwitchOff" Color="#2A2A2A"/>
-    <SolidColorBrush x:Key="SwitchLine" Color="#3D3D3D"/>
-    <SolidColorBrush x:Key="SwitchThumb" Color="#D8D8D8"/>
-    <SolidColorBrush x:Key="StatusOk" Color="#3DA863"/>
-    <SolidColorBrush x:Key="StatusWarn" Color="#D99326"/>
-    <SolidColorBrush x:Key="DangerBorder" Color="#C94A4A"/>
-    <SolidColorBrush x:Key="DangerFill" Color="#331B1B"/>
+    <SolidColorBrush x:Key="SwitchOff" Color="#3D4551"/>
+    <SolidColorBrush x:Key="SwitchLine" Color="#505967"/>
+    <SolidColorBrush x:Key="SwitchThumb" Color="#CED5DF"/>
+    <SolidColorBrush x:Key="StatusOk" Color="#64E6C4"/>
+    <SolidColorBrush x:Key="StatusWarn" Color="#EFBB72"/>
+    <SolidColorBrush x:Key="DangerBorder" Color="#EA756F"/>
+    <SolidColorBrush x:Key="DangerFill" Color="#44272E"/>
     <SolidColorBrush x:Key="CloseHover" Color="#C42B1C"/>
-    <SolidColorBrush x:Key="OverlayBg" Color="#D9141414"/>
-    <SolidColorBrush x:Key="ScrimBg" Color="#880B0B0B"/>
-    <SolidColorBrush x:Key="TrimMaskBg" Color="#A60B0B0B"/>
+    <SolidColorBrush x:Key="OverlayBg" Color="#EB11161D"/>
+    <SolidColorBrush x:Key="ScrimBg" Color="#88090B0E"/>
+    <SolidColorBrush x:Key="TrimMaskBg" Color="#A6090B0E"/>
+
+    <SolidColorBrush x:Key="PlayheadBrush" Color="#FF787A"/>
+    <SolidColorBrush x:Key="TrackFocus" Color="#162825"/>
+    <SolidColorBrush x:Key="TrackInactive" Color="#0C0F13"/>
+    <SolidColorBrush x:Key="BadgeFill" Color="#B3131A20"/>
+    <SolidColorBrush x:Key="TitleSurface" Color="#13161B"/>
+    <SolidColorBrush x:Key="RulerSurface" Color="#1B1F25"/>
 
     <!-- Text Styles -->
     <Style x:Key="SecondaryText" TargetType="TextBlock">
@@ -63,7 +70,7 @@
 
     <Style x:Key="SectionLabel" TargetType="TextBlock">
         <Setter Property="Foreground" Value="{StaticResource TextSecondary}"/>
-        <Setter Property="FontSize" Value="10.5"/>
+        <Setter Property="FontSize" Value="11.5"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
 
@@ -76,6 +83,75 @@
         <Setter Property="FontSize" Value="13"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
         <Setter Property="HorizontalAlignment" Value="Center"/>
+    </Style>
+
+    <Style x:Key="PanelTitle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+    </Style>
+
+    <Style x:Key="Hairline" TargetType="Border">
+        <Setter Property="Width" Value="1"/>
+        <Setter Property="Height" Value="17"/>
+        <Setter Property="Margin" Value="8,0"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Background" Value="{StaticResource BorderControl}"/>
+    </Style>
+
+    <Style TargetType="ContextMenu">
+        <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
+        <Setter Property="FontSize" Value="12.5"/>
+        <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContextMenu">
+                    <Border Background="{StaticResource SurfaceBg}" BorderBrush="{StaticResource BorderStrong}"
+                            BorderThickness="1" Padding="4" CornerRadius="6">
+                        <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle" Grid.IsSharedSizeScope="True"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Resources>
+            <Style TargetType="Separator" x:Key="{x:Static MenuItem.SeparatorStyleKey}">
+                <Setter Property="Template">
+                    <Setter.Value><ControlTemplate TargetType="Separator">
+                        <Border Height="1" Margin="6,4" Background="{StaticResource BorderControl}"/>
+                    </ControlTemplate></Setter.Value>
+                </Setter>
+            </Style>
+        </Style.Resources>
+    </Style>
+
+    <Style TargetType="MenuItem">
+        <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="MenuItem">
+                    <Border x:Name="Item" Padding="7,7,12,7" Background="Transparent" CornerRadius="4">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="20"/>
+                                <ColumnDefinition Width="*" SharedSizeGroup="Command"/>
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="Shortcut"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="Mark" Text="&#xE73E;" FontFamily="{StaticResource IconFont}" Visibility="Hidden"
+                                       Foreground="{StaticResource Accent}" VerticalAlignment="Center"/>
+                            <ContentPresenter Grid.Column="1" ContentSource="Header" RecognizesAccessKey="True"/>
+                            <TextBlock Grid.Column="2" Margin="20,0,0,0" Text="{TemplateBinding InputGestureText}" HorizontalAlignment="Right"
+                                       Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" FontSize="11.5"/>
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Item" Property="Background" Value="{StaticResource ControlHover}"/></Trigger>
+                        <Trigger Property="IsChecked" Value="True"><Setter TargetName="Mark" Property="Visibility" Value="Visible"/></Trigger>
+                        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Item" Property="Opacity" Value=".50"/></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
     <!-- ToolTip -->
@@ -143,7 +219,7 @@
                             <Setter TargetName="Outline" Property="BorderBrush" Value="{StaticResource Accent}"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
-                            <Setter TargetName="Outline" Property="Opacity" Value="0.38"/>
+                            <Setter TargetName="Outline" Property="Opacity" Value="0.48"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -175,7 +251,7 @@
                             <Setter TargetName="Outline" Property="BorderBrush" Value="{StaticResource Accent}"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
-                            <Setter TargetName="Outline" Property="Opacity" Value="0.35"/>
+                            <Setter TargetName="Outline" Property="Opacity" Value="0.48"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -204,7 +280,7 @@
                             <Setter TargetName="Outline" Property="BorderBrush" Value="{StaticResource Accent}"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
-                            <Setter TargetName="Outline" Property="Opacity" Value="0.35"/>
+                            <Setter TargetName="Outline" Property="Opacity" Value="0.48"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -290,7 +366,7 @@
                             <Setter TargetName="Outline" Property="BorderBrush" Value="{StaticResource DangerBorder}"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
-                            <Setter TargetName="Outline" Property="Opacity" Value="0.38"/>
+                            <Setter TargetName="Outline" Property="Opacity" Value="0.48"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -299,7 +375,7 @@
     </Style>
 
     <Style x:Key="PresetButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-        <Setter Property="Padding" Value="8,4"/>
+        <Setter Property="Padding" Value="4,5"/>
         <Setter Property="FontSize" Value="11.5"/>
         <Setter Property="Foreground" Value="{StaticResource TextSecondary}"/>
         <Style.Triggers>
@@ -313,7 +389,7 @@
     <Style x:Key="SegmentedOption" TargetType="RadioButton">
         <Setter Property="Foreground" Value="{StaticResource TextSecondary}"/>
         <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="Padding" Value="10,3"/>
+        <Setter Property="Padding" Value="9,5"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
         <Setter Property="FontSize" Value="11.5"/>
         <Setter Property="Cursor" Value="Hand"/>
@@ -330,7 +406,7 @@
                             <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Pill" Property="Background" Value="{StaticResource SurfaceHover}"/>
+                            <Setter TargetName="Pill" Property="Background" Value="{StaticResource ControlHover}"/>
                             <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
@@ -345,6 +421,16 @@
         </Setter>
     </Style>
 
+    <Style x:Key="TransportButton" TargetType="Button" BasedOn="{StaticResource IconButton}">
+        <Setter Property="Width" Value="32"/>
+        <Setter Property="Height" Value="30"/>
+        <Setter Property="Padding" Value="0"/>
+    </Style>
+    <Style x:Key="ToolButton" TargetType="Button" BasedOn="{StaticResource IconButton}">
+        <Setter Property="Padding" Value="8,5"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Foreground" Value="{StaticResource TextSecondary}"/>
+    </Style>
     <!-- ComboBox -->
     <Style TargetType="ComboBoxItem">
         <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
@@ -625,7 +711,7 @@
                             <Setter TargetName="Tile" Property="Background" Value="{StaticResource SurfaceHover}"/>
                         </Trigger>
                         <Trigger Property="IsSelected" Value="True">
-                            <Setter TargetName="Tile" Property="Background" Value="{StaticResource ControlHover}"/>
+                            <Setter TargetName="Tile" Property="Background" Value="{StaticResource AccentSubtle}"/>
                             <Setter TargetName="Tile" Property="BorderBrush" Value="{StaticResource BorderControl}"/>
                             <Setter TargetName="AccentBar" Property="Visibility" Value="Visible"/>
                         </Trigger>

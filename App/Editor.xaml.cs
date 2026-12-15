@@ -141,6 +141,8 @@ public partial class Editor : Window
             : GraphicsAdapter.Recommend(names, engines.Keys);
         NrVersion.ToolTip = names.Length > 0 ? string.Join(" · ", names) : "Selecione o modelo da placa de vídeo";
         ConfigureProject(saved);
+        RefreshProjectName();
+        if (layers.Count == 1) layers[0].Expanded = true;
 
         RebuildCustomPresetsUi();
         SyncZoomSlider();
@@ -346,12 +348,26 @@ public partial class Editor : Window
 
     private void ToggleQueueClick(object sender, RoutedEventArgs e) => SetQueueOpen(!queueOpen);
 
+    private double libraryWidth = 248;
+
+    private void WorkspaceResized(object sender, SizeChangedEventArgs e)
+    {
+        // Reserve enough room for playback and for the timeline tools at the minimum window size.
+        var w = e.NewSize.Width;
+        InspectorColumn.MaxWidth = Math.Clamp(w - 650, 292, 520);
+        QueueColumn.MaxWidth = Math.Clamp(w - InspectorColumn.MaxWidth - 392, 202, 480);
+        TimelineRow.MaxHeight = Math.Clamp(e.NewSize.Height - 290, 203, 460);
+        if (!hasUserZoomed && !sequence.IsEmpty) Dispatcher.BeginInvoke(() => FitTimelineToViewport(true));
+    }
+
     private void SetQueueOpen(bool open)
     {
+        if (queueOpen && !open) libraryWidth = Math.Max(202, QueueColumn.ActualWidth > 0 ? QueueColumn.ActualWidth : QueueColumn.Width.Value);
         queueOpen = open;
+        QueueColumn.MinWidth = open ? 202 : 0;
         QueuePane.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
         QueueSplitter.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
-        QueueColumn.Width = open ? new GridLength(256) : new GridLength(0);
+        QueueColumn.Width = open ? new GridLength(libraryWidth) : new GridLength(0);
     }
 
     private void ReindexLayers()
@@ -371,7 +387,8 @@ public partial class Editor : Window
         activeTrackIndex = Math.Clamp(activeTrackIndex, 0, sequence.TrackCount - 1);
         AddToTimelineLabel.Text = $"Inserir em V{activeTrackIndex + 1}";
 
-        QueueTitle.Text = $"Biblioteca · {clips.Count}";
+        QueueTitle.Text = clips.Count > 0 ? $"Biblioteca  ·  {clips.Count}" : "Biblioteca";
+        LibraryActions.Visibility = clips.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         EmptyQueue.Visibility = clips.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         var proxySource = SelectedSegment?.SourcePath ?? clip?.Path;
         ProxyMenu.IsEnabled = !busy && proxySource != null && !sequence.IsEmpty;
@@ -407,7 +424,7 @@ public partial class Editor : Window
         {
             EngineDot.Fill = (Brush)FindResource("StatusWarn");
             EngineButton.Visibility = Visibility.Collapsed;
-            EngineLabel.Text = "Engine.exe ausente";
+            EngineLabel.Text = "Motor indisponível";
         }
         else if (EnginePath is null)
         {
@@ -459,6 +476,8 @@ public partial class Editor : Window
         var topIdx = sequence.TrackCount - 1;
         RemoveTrackButton.IsEnabled = !busy && sequence.TrackCount > 2 && !sequence.IsTrackLocked(topIdx) && !sequence.Segments.Any(s => s.TrackIndex == topIdx);
 
+        SnapButton.Background = (Brush)FindResource(snapEnabled ? "AccentSubtle" : "ChromeBg");
+        SnapButton.Foreground = (Brush)FindResource(snapEnabled ? "Accent" : "TextSecondary");
         SnapDot.Fill = (Brush)FindResource(snapEnabled ? "Accent" : "TextMuted");
         FitTimelineButton.IsEnabled = !sequence.IsEmpty;
         ZoomOutButton.IsEnabled = pixelsPerSecond > MinPixelsPerSecond * 1.05;
@@ -477,13 +496,13 @@ public partial class Editor : Window
         {
             var edited = EditedExportRadio.IsChecked == true;
             var count = edited ? sequence.EnabledCount : clips.Count;
-            ExportModeHint.Text = edited ? "1 MP4 por trecho ativo, com seus cortes e NR" : "Arquivos inteiros da biblioteca, com NR global";
+            ExportModeHint.Text = edited ? "Um arquivo por trecho visível e ativo." : "Um arquivo por vídeo com o NR global.";
             ExportButton.IsEnabled = hasEngine && count > 0;
             ExportButton.Content = edited ? $"Exportar trechos ({count})" : $"Exportar originais ({count})";
         }
         else
         {
-            ExportModeHint.Text = sliceCount > 1 ? "Composição multi-faixa em 1 MP4" : "1 vídeo final com áudio";
+            ExportModeHint.Text = sliceCount > 1 ? "Todas as faixas visíveis em um vídeo." : "Um vídeo com a montagem completa.";
             ExportButton.IsEnabled = hasEngine && sliceCount > 0;
             ExportButton.Content = sliceCount > 1
                 ? $"Exportar sequência ({sliceCount})"
@@ -1226,7 +1245,7 @@ public partial class Editor : Window
             Layers: globalProfile.Layers,
             CustomEngines: customEngines.Count > 0 ? new Dictionary<string, string>(customEngines) : null,
             ExportModeIndex: EditedExportRadio.IsChecked == true ? 2 : BatchExportRadio.IsChecked == true ? 1 : 0,
-            QueueWidth: queueOpen && QueueColumn.ActualWidth >= 180 ? QueueColumn.ActualWidth : 256,
+            QueueWidth: queueOpen && QueueColumn.ActualWidth >= 180 ? QueueColumn.ActualWidth : libraryWidth,
             InspectorWidth: InspectorColumn.ActualWidth >= 276 ? InspectorColumn.ActualWidth : 324,
             TimelineHeight: TimelineRow.ActualHeight >= 190 ? TimelineRow.ActualHeight : 236,
             QueueOpen: queueOpen,

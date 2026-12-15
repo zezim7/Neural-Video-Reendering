@@ -169,9 +169,22 @@ internal static class Program
         window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
         window.UpdateLayout();
         var visual = (FrameworkElement)window.Content;
+        // The hosted Windows desktop can be narrower than a normal editing workspace.
+        // Arrange the WPF root directly for the wide-layout snapshots.
+        if (name is "editor-empty.png" or "editor-workspace.png")
+        {
+            visual.Measure(new Size(1440, 900));
+            visual.Arrange(new Rect(0, 0, 1440, 900));
+            visual.UpdateLayout();
+        }
         var bitmap = new RenderTargetBitmap((int)Math.Ceiling(visual.ActualWidth),
             (int)Math.Ceiling(visual.ActualHeight), 96, 96, PixelFormats.Pbgra32);
         bitmap.Render(visual);
+        if (name is "editor-empty.png" or "editor-workspace.png")
+        {
+            visual.InvalidateMeasure();
+            window.UpdateLayout();
+        }
         BitmapSource capture = bitmap;
         if (element is not null)
         {

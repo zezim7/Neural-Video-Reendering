@@ -250,8 +250,8 @@ public partial class PrintPreviewWindow : Window
         if (IsCompareMode)
         {
             PreviewStatus.Text = IsActualZoom && canPan
-                ? "Arraste a linha âmbar · Espaço ou botão do meio para mover · Duplo-clique para ajustar."
-                : "Arraste a linha âmbar ou use ←/→ para comparar · Duplo-clique para 100%.";
+                ? "Arraste a divisória · Espaço ou botão do meio para mover · Duplo-clique para ajustar."
+                : "Arraste a divisória ou use ←/→ para comparar · Duplo-clique para 100%.";
         }
         else
         {
