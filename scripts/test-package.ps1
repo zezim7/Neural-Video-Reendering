@@ -51,8 +51,9 @@ foreach ($vendor in 'NVIDIA', 'AMD') {
             [void]$app.CloseMainWindow()
             if (!$app.WaitForExit(5000)) { $app.Kill(); $app.WaitForExit() }
         }
-        if ($Installer -and (Test-Path $temp)) {
-            Invoke-Setup (Join-Path $temp 'unins000.exe') '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
+        $uninstaller = Join-Path $temp 'unins000.exe'
+        if ($Installer -and (Test-Path $uninstaller)) {
+            Invoke-Setup $uninstaller '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
             foreach ($item in 'Engine.exe', 'VideoNR.exe', 'motor') {
                 if (Test-Path (Join-Path $temp $item)) { throw "Restou $item após desinstalação." }
             }

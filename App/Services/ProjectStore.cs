@@ -14,13 +14,44 @@ internal sealed record ProjectDocument(int Version, ProjectMedia[] Library, Proj
     internal static ProjectDocument Capture(IList<ClipItem> clips, TimelineSequence sequence,
         SegmentNrProfile global, string model, bool hevc, int mode, int mbps)
     {
-        var ids = clips.Select((item, id) => (item.Path, id))
-            .ToDictionary(x => x.Path, x => x.id, StringComparer.OrdinalIgnoreCase);
+        var mediaList = new List<(string Path, double Duration)>(clips.Count);
+        var ids = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in clips)
+        {
+            if (ids.ContainsKey(item.Path)) continue;
+            ids[item.Path] = mediaList.Count;
+            mediaList.Add((item.Path, Math.Max(0, double.IsFinite(item.Duration) ? item.Duration : 0)));
+        }
+        foreach (var seg in sequence.Segments)
+        {
+            if (!ids.TryGetValue(seg.SourcePath, out var mediaId))
+            {
+                mediaId = mediaList.Count;
+                ids[seg.SourcePath] = mediaId;
+                mediaList.Add((seg.SourcePath, Math.Max(0, Math.Max(seg.SourceDuration, seg.SourceEnd))));
+            }
+            else
+            {
+                var current = mediaList[mediaId];
+                var required = Math.Max(current.Duration, Math.Max(seg.SourceDuration, seg.SourceEnd));
+                if (required > current.Duration)
+                    mediaList[mediaId] = (current.Path, required);
+            }
+        }
         return new(1,
-            clips.Select(c => new ProjectMedia(c.Path, c.Duration)).ToArray(),
+            mediaList.Select(m => new ProjectMedia(m.Path, m.Duration)).ToArray(),
             sequence.Tracks.Select(t => new ProjectTrack(t.Visible, t.Locked)).ToArray(),
-            sequence.Segments.Select(s => new ProjectCut(s.Id, ids[s.SourcePath], s.TrackIndex,
-                s.TimelineStart, s.SourceStart, s.SourceEnd, s.Enabled, s.UseCustomNr, s.CustomNr?.DeepClone())).ToArray(),
+            sequence.Segments.Select(s =>
+            {
+                var mediaId = ids[s.SourcePath];
+                var duration = mediaList[mediaId].Duration;
+                var start = s.SourceStart;
+                var end = s.SourceEnd;
+                if (duration > 0 && end <= start)
+                    (start, end) = TimelineSegment.ClampBounds(start, duration, duration);
+                return new ProjectCut(s.Id, mediaId, s.TrackIndex,
+                    s.TimelineStart, start, end, s.Enabled, s.UseCustomNr, s.CustomNr?.DeepClone());
+            }).ToArray(),
             global.DeepClone(), model, hevc, mode, mbps);
     }
 
@@ -40,12 +71,13 @@ internal sealed record ProjectDocument(int Version, ProjectMedia[] Library, Proj
             throw new InvalidDataException("Formato ou versão de projeto inválida.");
         var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var m in Library)
-            if (m is null || string.IsNullOrWhiteSpace(m.Path) || m.Duration is < 0 or > 31536000 || !paths.Add(m.Path))
+            if (m is null || string.IsNullOrWhiteSpace(m.Path) || m.Duration is not (>= 0 and <= 31536000) || !paths.Add(m.Path))
                 throw new InvalidDataException("Biblioteca inválida ou duplicada.");
         var ids = new HashSet<Guid>();
         foreach (var c in Cuts)
             if (c is null || !ids.Add(c.Id) || c.Id == Guid.Empty || c.Track < 0 || c.Track >= Tracks.Length ||
-                c.Media < 0 || c.Media >= Library.Length || c.Start is < 0 or > 31536000 ||
+                c.Media < 0 || c.Media >= Library.Length || c.Start is not (>= 0 and <= 31536000) ||
+                !double.IsFinite(c.In) || !double.IsFinite(c.Out) ||
                 c.In < 0 || c.Out < c.In || c.Out > Library[c.Media].Duration + 0.00001 ||
                 (Library[c.Media].Duration > 0 && c.Out <= c.In) ||
                 ((c.Local || c.Profile != null) && !Valid(c.Profile)))

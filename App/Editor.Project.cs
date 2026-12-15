@@ -1,5 +1,7 @@
+using System.ComponentModel;
 using System.IO;
 using System.Text.Json;
+using System.Threading;
 using System.Windows;
 using System.Windows.Threading;
 using System.Windows.Controls.Primitives;
@@ -12,12 +14,20 @@ namespace VideoNR;
 public partial class Editor
 {
     private const string ProjectFilter = "Projeto Video NR|*.vnr";
+    private static readonly TimeSpan[] RecoveryRetryDelays =
+    [
+        TimeSpan.FromSeconds(3),
+        TimeSpan.FromSeconds(15),
+        TimeSpan.FromSeconds(60)
+    ];
     private string? projectFile;
     private bool projectDirty, applyingProject;
     private bool nrGesture, draggingSlider;
-    private readonly DispatcherTimer recoveryTimer = new() { Interval = TimeSpan.FromSeconds(3) };
+    private int recoveryFailures;
+    private readonly DispatcherTimer recoveryTimer = new() { Interval = RecoveryRetryDelays[0] };
     private readonly DispatcherTimer gestureTimer = new() { Interval = TimeSpan.FromMilliseconds(450) };
     private readonly string recoveryFile;
+    private Mutex? recoveryMutex;
     private string? recoveredFrom;
     private int Quality => QualityPicker.SelectedItem is QualityOption option ? option.Mbps : 0;
     private sealed record QualityOption(int Mbps)
@@ -25,8 +35,13 @@ public partial class Editor
         public override string ToString() => Mbps == 0 ? "Qualidade automática" : $"{Mbps} Mbps";
     }
 
+    private static string RecoveryMutexName(string filePath) =>
+        "VideoNR.Recovery." + Path.GetFileNameWithoutExtension(filePath);
+
     private void ConfigureProject(UserSettings saved)
     {
+        try { recoveryMutex = new Mutex(false, RecoveryMutexName(recoveryFile)); }
+        catch (Exception e) when (e is UnauthorizedAccessException or IOException or PlatformNotSupportedException) { }
         QualityPicker.ItemsSource = ExportQuality.Choices.Select(v => new QualityOption(v)).ToList();
         QualityPicker.SelectedIndex = Math.Max(0, Array.IndexOf(ExportQuality.Choices, saved.BitrateMbps));
         history.Changed += () => { EndGesture(); MarkChanged(); };
@@ -39,12 +54,27 @@ public partial class Editor
         {
             recoveryTimer.Stop();
             if (!projectDirty) return;
-            if (!WriteDocument(recoveryFile)) recoveryTimer.Start();
-            else if (recoveredFrom != null) { DeleteRecovery(recoveredFrom); recoveredFrom = null; }
+            if (WriteDocument(recoveryFile, reportError: recoveryFailures == 0))
+            {
+                recoveryFailures = 0;
+                recoveryTimer.Interval = RecoveryRetryDelays[0];
+                if (recoveredFrom != null) { DeleteRecovery(recoveredFrom); recoveredFrom = null; }
+            }
+            else if (++recoveryFailures < RecoveryRetryDelays.Length)
+            {
+                recoveryTimer.Interval = RecoveryRetryDelays[recoveryFailures];
+                recoveryTimer.Start();
+            }
         };
         QualityPicker.SelectionChanged += (_, _) => { MarkChanged(); RefreshEstimate(); };
         H264Radio.Checked += (_, _) => MarkChanged();
         HevcRadio.Checked += (_, _) => MarkChanged();
+    }
+
+    private void DisposeRecoveryMutex()
+    {
+        recoveryMutex?.Dispose();
+        recoveryMutex = null;
     }
 
     private void EndGesture()
@@ -71,6 +101,11 @@ public partial class Editor
         if (!projectDirty && projectFile == null && clips.Count == 0 && sequence.IsEmpty && !history.CanUndo) return;
         EndPreview();
         projectDirty = true;
+        if (recoveryFailures > 0)
+        {
+            recoveryFailures = 0;
+            recoveryTimer.Interval = RecoveryRetryDelays[0];
+        }
         if (!recoveryTimer.IsEnabled) recoveryTimer.Start();
         RefreshProjectName();
     }
@@ -91,7 +126,7 @@ public partial class Editor
 
     private SegmentNrProfile SavedGlobal() => new(globalNrEnabled, globalLayersBackup.ToList());
 
-    internal bool WriteDocument(string path)
+    internal bool WriteDocument(string path, bool reportError = true)
     {
         try
         {
@@ -105,7 +140,7 @@ public partial class Editor
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or JsonException or ArgumentException)
         {
-            Status.Text = $"Falha ao salvar projeto. {ex.Message}";
+            if (reportError) Status.Text = $"Falha ao salvar projeto. {ex.Message}";
             return false;
         }
     }
@@ -138,6 +173,8 @@ public partial class Editor
     private void FinishRecovery()
     {
         recoveryTimer.Stop();
+        recoveryFailures = 0;
+        recoveryTimer.Interval = RecoveryRetryDelays[0];
         EndGesture();
         projectDirty = false;
         DeleteRecovery(recoveryFile);
@@ -167,7 +204,8 @@ public partial class Editor
             if (!folder.Exists) return;
             foreach (var f in folder.GetFiles("*.vnr").OrderByDescending(f => f.LastWriteTimeUtc))
             {
-                if (int.TryParse(f.Name.Split('-')[0], out var id) && IsAlive(id)) continue;
+                if (string.Equals(f.FullName, recoveryFile, StringComparison.OrdinalIgnoreCase) || IsRecoveryInUse(f))
+                    continue;
                 var answer = MessageBox.Show(this, $"Recuperar a montagem de {f.LastWriteTime:g}?\nEscolha Não para descartar a cópia ou Cancelar para decidir depois.",
                     "Recuperação de projeto", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
                 if (answer == MessageBoxResult.No) { DeleteRecovery(f.FullName); continue; }
@@ -175,13 +213,36 @@ public partial class Editor
                 break;
             }
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Status.Text = e.Message; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or Win32Exception) { Status.Text = e.Message; }
     }
 
-    private static bool IsAlive(int id)
+    internal static bool IsRecoveryInUse(FileInfo file)
     {
-        try { using var process = System.Diagnostics.Process.GetProcessById(id); return !process.HasExited; }
-        catch (ArgumentException) { return false; }
+        try
+        {
+            if (Mutex.TryOpenExisting(RecoveryMutexName(file.Name), out var existing))
+            {
+                existing.Dispose();
+                return true;
+            }
+        }
+        catch (UnauthorizedAccessException) { return true; }
+        catch (Exception e) when (e is WaitHandleCannotBeOpenedException or IOException or PlatformNotSupportedException) { }
+
+        return int.TryParse(file.Name.Split('-')[0], out var id) && IsSameEditorProcess(id);
+    }
+
+    private static bool IsSameEditorProcess(int id)
+    {
+        if (id <= 0) return false;
+        try
+        {
+            using var process = System.Diagnostics.Process.GetProcessById(id);
+            if (process.HasExited) return false;
+            using var current = System.Diagnostics.Process.GetCurrentProcess();
+            return string.Equals(process.ProcessName, current.ProcessName, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException or Win32Exception) { return false; }
     }
 
     private string? LocateMissing(string missing)
@@ -217,10 +278,7 @@ public partial class Editor
         try
         {
             UnloadMedia();
-            waveCancellation?.Cancel();
-            waveforms.Clear();
-            proxies.Clear();
-            TryDeleteDirectory(previewFolder);
+            ClearPreviewCaches();
             EndGesture();
             FinishRecovery();
             history.Clear();
@@ -244,7 +302,7 @@ public partial class Editor
             (doc.Mode == 2 ? EditedExportRadio : doc.Mode == 1 ? BatchExportRadio : SequenceExportRadio).IsChecked = true;
             timelinePosition = 0;
             selectedSegmentId = sequence.Segments.FirstOrDefault()?.Id;
-            Queue.SelectedIndex = clips.Count == 0 ? -1 : 0;
+            SelectQueueItemSilently(clips.FirstOrDefault());
             FitTimelineToViewport(true);
             SyncAfterSequenceMutation();
             projectFile = recovering ? null : path;

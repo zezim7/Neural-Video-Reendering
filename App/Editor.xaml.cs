@@ -61,6 +61,7 @@ public partial class Editor : Window
     private List<SavedLayer> globalLayersBackup = [];
     private bool editingSegmentScope;
     private bool syncingNrUi;
+    private bool syncingSelection;
 
     private CancellationTokenSource? exportCancellation;
     private string? outputFolder;
@@ -135,7 +136,7 @@ public partial class Editor : Window
             }
         }
 
-        modelSelected = saved.ModelSelected;
+        modelSelected = saved.ModelSelected == true;
         var names = GraphicsAdapter.Names().Distinct().ToArray();
         NrVersion.SelectedIndex = modelSelected ? NrLayer.InitialModelIndex(saved.ModelTag, engines.Keys)
             : GraphicsAdapter.Recommend(names, engines.Keys);
@@ -550,7 +551,9 @@ public partial class Editor : Window
         {
             VideoTag.Visibility = Visibility.Visible;
             var nr = !string.IsNullOrEmpty(s.Segment.NrBadge) ? $" · {s.Segment.NrBadge}" : "";
-            VideoTagText.Text = $"V{s.Segment.TrackIndex + 1} · {s.Segment.SourceName}{nr}" + (usingProxy ? " · Proxy" : "");
+            var prefix = previewPath != null ? "Prévia NR · " : "";
+            var suffix = previewPath == null && usingProxy ? " · Proxy" : "";
+            VideoTagText.Text = $"{prefix}V{s.Segment.TrackIndex + 1} · {s.Segment.SourceName}{nr}{suffix}";
             return;
         }
 
@@ -574,6 +577,12 @@ public partial class Editor : Window
     private async void DropFiles(object sender, DragEventArgs e)
     {
         if (busy || e.Data.GetData(DataFormats.FileDrop) is not string[] paths) return;
+        if (paths.Length == 1 && File.Exists(paths[0]) &&
+            Path.GetExtension(paths[0]).Equals(".vnr", StringComparison.OrdinalIgnoreCase))
+        {
+            LoadProject(Path.GetFullPath(paths[0]));
+            return;
+        }
         if (paths.Length == 1 && File.Exists(paths[0]) && ImageExtensions.Contains(Path.GetExtension(paths[0])))
         {
             await RunImagePrintFromFileAsync(paths[0]);
@@ -714,9 +723,21 @@ public partial class Editor : Window
         }
     }
 
+    private void SelectQueueItemSilently(ClipItem? item)
+    {
+        syncingSelection = true;
+        try
+        {
+            Queue.SelectedItem = item;
+            clip = item;
+        }
+        finally { syncingSelection = false; }
+    }
+
     private void SelectClip(object sender, SelectionChangedEventArgs e)
     {
         clip = Queue.SelectedItem as ClipItem;
+        if (syncingSelection) return;
         if (clip is not null)
         {
             if (sequence.IsEmpty)
@@ -813,6 +834,7 @@ public partial class Editor : Window
         }
 
         clips.Remove(target);
+        RemovePreviewCacheFor(target.Path);
         Queue.SelectedIndex = Math.Min(index, clips.Count - 1);
         SyncAfterSequenceMutation();
     }
@@ -829,6 +851,7 @@ public partial class Editor : Window
         hasUserZoomed = false;
         timelinePosition = 0;
         UnloadMedia();
+        ClearPreviewCaches();
         SyncInspectorToCurrentScope();
         RefreshTrimFields();
         UpdateControls();
@@ -845,6 +868,7 @@ public partial class Editor : Window
         layers.Add(added);
         ReindexLayers();
         CommitCurrentNrScopeState();
+        EndGesture();
         UpdateControls();
     }
 
@@ -872,6 +896,7 @@ public partial class Editor : Window
         layers.Insert(index + 1, clone);
         ReindexLayers();
         CommitCurrentNrScopeState();
+        EndGesture();
         UpdateControls();
     }
 
@@ -884,6 +909,7 @@ public partial class Editor : Window
         layers.Remove(layer);
         ReindexLayers();
         CommitCurrentNrScopeState();
+        EndGesture();
         UpdateControls();
     }
 
@@ -1253,12 +1279,14 @@ public partial class Editor : Window
             }
             EndGesture();
             FinishRecovery();
+            DisposeRecoveryMutex();
             SavePreferences();
             lifetimeCts.Cancel();
             lifetimeCts.Dispose();
             clock.Stop();
             EndPreview();
             Player.Close();
+            SweepStalePreviewFiles();
             TryDeleteDirectory(previewFolder);
         }
         base.OnClosing(e);

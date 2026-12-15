@@ -334,14 +334,26 @@ public partial class Editor
         Status.Text = "Faixa superior removida.";
     }
 
+    private void ReconcileRestoredDurations()
+    {
+        foreach (var item in clips)
+        {
+            if (item.Duration <= 0) continue;
+            if (sequence.Segments.Any(s => s.SourcePath.Equals(item.Path, StringComparison.OrdinalIgnoreCase) && s.SourceDuration <= 0))
+                sequence.UpdateSourceDuration(item.Path, item.Duration);
+        }
+    }
+
     private void UndoClick(object sender, RoutedEventArgs e)
     {
         if (busy || !history.CanUndo) return;
         Pause();
         if (!history.TryUndo(sequence, selectedSegmentId, out var restoredId)) return;
-        Queue.SelectedItem = sequence.Segments.FirstOrDefault(s => s.Id == restoredId) is { } restored
-            ? FindClipByPath(restored.SourcePath) : clips.FirstOrDefault();
+        ReconcileRestoredDurations();
         selectedSegmentId = restoredId;
+        var restoredClip = sequence.Segments.FirstOrDefault(s => s.Id == restoredId) is { } restored
+            ? FindClipByPath(restored.SourcePath) : clips.FirstOrDefault();
+        SelectQueueItemSilently(restoredClip);
         SyncAfterSequenceMutation();
         Status.Text = "Ação desfeita.";
     }
@@ -351,9 +363,11 @@ public partial class Editor
         if (busy || !history.CanRedo) return;
         Pause();
         if (!history.TryRedo(sequence, selectedSegmentId, out var restoredId)) return;
-        Queue.SelectedItem = sequence.Segments.FirstOrDefault(s => s.Id == restoredId) is { } restored
-            ? FindClipByPath(restored.SourcePath) : clips.FirstOrDefault();
+        ReconcileRestoredDurations();
         selectedSegmentId = restoredId;
+        var restoredClip = sequence.Segments.FirstOrDefault(s => s.Id == restoredId) is { } restored
+            ? FindClipByPath(restored.SourcePath) : clips.FirstOrDefault();
+        SelectQueueItemSilently(restoredClip);
         SyncAfterSequenceMutation();
         Status.Text = "Ação refeita.";
     }

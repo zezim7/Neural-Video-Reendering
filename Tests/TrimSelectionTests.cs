@@ -685,9 +685,49 @@ try
     projectSeq.TryClear();
     AssertTrue(libraryHistory.TryUndo(projectSeq, null, out _) && library.Count == 1 && projectSeq.Count == 2, "Undo clear");
     AssertTrue(libraryHistory.TryRedo(projectSeq, null, out _) && library.Count == 0 && projectSeq.Count == 0, "Redo clear");
+
+    // Capture tolerates ClipItem.Duration slightly smaller than segment SourceEnd (e.g. MediaElement rounding after undo)
+    // and zero-duration segments when ClipItem.Duration has since hydrated, plus segments missing from clips.
+    var shrunkLib = new List<ClipItem> { new(movie) { Duration = 6.95 } };
+    var shrunkSeq = new TimelineSequence();
+    shrunkSeq.AppendClip(movie, 7.0);
+    var shrunkDoc = ProjectDocument.Capture(shrunkLib, shrunkSeq, profile, "original", false, 0, 0);
+    shrunkDoc.Validate();
+    AssertNear(7.0, shrunkDoc.Library[0].Duration, "Capture expands library duration to cover segment SourceEnd");
+
+    var zeroSegLib = new List<ClipItem> { new(movie) { Duration = 5.0 } };
+    var zeroSegSeq = new TimelineSequence();
+    zeroSegSeq.AppendClip(movie, 0);
+    var zeroSegDoc = ProjectDocument.Capture(zeroSegLib, zeroSegSeq, profile, "original", false, 0, 0);
+    zeroSegDoc.Validate();
+    AssertNear(5.0, zeroSegDoc.Cuts[0].Out, "Capture heals zero-length segment from hydrated clip duration");
+
+    var missingLibDoc = ProjectDocument.Capture([], shrunkSeq, profile, "original", false, 0, 0);
+    missingLibDoc.Validate();
+    AssertEqual(1, missingLibDoc.Library.Length, "Capture adds segment source missing from library");
+
+    var nanRejected = false;
+    try { (shrunkDoc with { Library = [new ProjectMedia(movie, double.NaN)] }).Validate(); }
+    catch (InvalidDataException) { nanRejected = true; }
+    AssertTrue(nanRejected, "Validate rejects NaN media duration");
+
     AssertEqual(1, GraphicsAdapter.Recommend(["NVIDIA GeForce RTX 4070"], ["NVIDIA"]), "RTX 40 model");
     AssertEqual(0, GraphicsAdapter.Recommend(["NVIDIA GeForce RTX 5060 Ti"], ["NVIDIA"]), "RTX 50 model");
+    AssertEqual(0, GraphicsAdapter.Recommend(["NVIDIA RTX PRO 6000 Blackwell Workstation Edition"], ["NVIDIA"]), "RTX Blackwell workstation model");
+    AssertEqual(1, GraphicsAdapter.Recommend(["NVIDIA RTX 5000 Ada Generation"], ["NVIDIA"]), "RTX 5000 Ada must not match RTX 50xx");
+    AssertEqual(1, GraphicsAdapter.Recommend(["Quadro RTX 5000"], ["NVIDIA"]), "Quadro RTX 5000 must not match RTX 50xx");
+    AssertEqual(1, GraphicsAdapter.Recommend(["NVIDIA RTX 500 Ada Generation Laptop GPU"], ["NVIDIA"]), "RTX 500 Ada must not match RTX 50xx");
+    AssertEqual(0, GraphicsAdapter.Recommend(["AMD Radeon(TM) Graphics", "NVIDIA GeForce RTX 5070 Laptop GPU"], ["NVIDIA", "AMD"]), "Hybrid laptop prefers RTX 50 dGPU");
     AssertEqual(3, GraphicsAdapter.Recommend(["AMD Radeon RX 7900"], ["AMD"]), "Radeon model");
+
+    var legacySettingsPath = Path.Combine(tempDir, "legacy-settings.json");
+    File.WriteAllText(legacySettingsPath, """{"ModelTag":"sf-legacy"}""");
+    AssertTrue(SettingsStore.Load(legacySettingsPath).ModelSelected == true, "Legacy explicit ModelTag is preserved");
+    File.WriteAllText(legacySettingsPath, """{"ModelTag":"original"}""");
+    AssertTrue(SettingsStore.Load(legacySettingsPath).ModelSelected == false, "Legacy default ModelTag still allows GPU recommendation");
+    File.WriteAllText(legacySettingsPath, """{"ModelTag":"amd-original","ModelSelected":false}""");
+    AssertTrue(SettingsStore.Load(legacySettingsPath).ModelSelected == false, "Explicit false ModelSelected is respected");
+
     AssertEqual("24", VideoExporter.BuildArguments(request with { BitrateMbps = 24 }, "test.mp4")[1], "Bitrate option");
 
     // --- Multi-Track TimelineSequence & TimelineHistory ---
