@@ -31,9 +31,17 @@ internal static class Program
             var source = Path.Combine(dir, "Barras de cor.mp4");
             VideoFixture.EncodeStillVideo(chart, source, 60, 30);
             var editor = new Editor(Path.Combine(dir, "settings.json")) { WindowState = WindowState.Normal };
+            // Use an unscaled viewport so desktop size does not constrain the tested layout.
+            var root = editor.RootGrid;
+            editor.Content = null;
+            editor.Content = new ScrollViewer
+            {
+                Content = root, HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Hidden
+            };
+            root.Width = 1440;
+            root.Height = 900;
             editor.Show();
-            editor.Width = 1440;
-            editor.Height = 900;
             Snapshot(editor, "editor-empty.png");
             editor.AddPaths([source], true, targetTrackIndex: 0);
             editor.AddPaths([source], true, targetTrackIndex: 1, dropTimelineSeconds: 1);
@@ -50,12 +58,23 @@ internal static class Program
             layer.Expanded = true;
             editor.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
             if (chevron.Text != "▾") throw new InvalidOperationException("A seta deve acompanhar a camada expandida.");
+            var settled = new DispatcherFrame();
+            var waitUntil = DateTime.UtcNow.AddSeconds(6);
+            var poll = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
+            poll.Tick += (_, _) =>
+            {
+                if (editor.VideoPlaceholder.Visibility == Visibility.Collapsed || DateTime.UtcNow >= waitUntil)
+                    settled.Continue = false;
+            };
+            poll.Start();
+            Dispatcher.PushFrame(settled);
+            poll.Stop();
             Snapshot(editor, "editor-workspace.png");
-            editor.Width = 1060;
-            editor.Height = 680;
+            root.Width = 1040;
+            root.Height = 680;
             Snapshot(editor, "editor-compact.png");
-            editor.Width = 1440;
-            editor.Height = 900;
+            root.Width = 1440;
+            root.Height = 900;
             layer.Expanded = false;
             layer.Enabled = false;
             if (editor.PresetsGrid.IsEnabled || editor.SavePresetButton.IsEnabled)
@@ -168,23 +187,10 @@ internal static class Program
     {
         window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
         window.UpdateLayout();
-        var visual = (FrameworkElement)window.Content;
-        // The hosted Windows desktop can be narrower than a normal editing workspace.
-        // Arrange the WPF root directly for the wide-layout snapshots.
-        if (name is "editor-empty.png" or "editor-workspace.png")
-        {
-            visual.Measure(new Size(1440, 900));
-            visual.Arrange(new Rect(0, 0, 1440, 900));
-            visual.UpdateLayout();
-        }
+        var visual = window is Editor editor ? editor.RootGrid : (FrameworkElement)window.Content;
         var bitmap = new RenderTargetBitmap((int)Math.Ceiling(visual.ActualWidth),
             (int)Math.Ceiling(visual.ActualHeight), 96, 96, PixelFormats.Pbgra32);
         bitmap.Render(visual);
-        if (name is "editor-empty.png" or "editor-workspace.png")
-        {
-            visual.InvalidateMeasure();
-            window.UpdateLayout();
-        }
         BitmapSource capture = bitmap;
         if (element is not null)
         {

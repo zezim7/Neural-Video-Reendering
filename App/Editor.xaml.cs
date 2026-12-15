@@ -142,6 +142,7 @@ public partial class Editor : Window
         NrVersion.ToolTip = names.Length > 0 ? string.Join(" · ", names) : "Selecione o modelo da placa de vídeo";
         ConfigureProject(saved);
         RefreshProjectName();
+        VideoTagText.TextTrimming = TextTrimming.CharacterEllipsis;
         if (layers.Count == 1) layers[0].Expanded = true;
 
         RebuildCustomPresetsUi();
@@ -189,11 +190,13 @@ public partial class Editor : Window
         syncingNrUi = true;
         try
         {
+            var expanded = layers.Select(item => item.Expanded).ToArray();
             foreach (var old in layers)
                 old.PropertyChanged -= OnDisplayedLayerChanged;
             layers.Clear();
             foreach (var layer in source)
             {
+                if (layers.Count < expanded.Length) layer.Expanded = expanded[layers.Count];
                 layer.PropertyChanged += OnDisplayedLayerChanged;
                 layers.Add(layer);
             }

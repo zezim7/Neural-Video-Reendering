@@ -42,17 +42,14 @@
 
                 <!-- Left: Emblem + Commands -->
                 <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
-                    <!-- Bespoke Viewfinder Emblem -->
-                    <Border Width="20" Height="20" CornerRadius="4" Background="#161616" BorderBrush="#333333" BorderThickness="1" Margin="0,0,8,0">
-                        <Grid>
-                            <Path Data="M 4 7 V 4 H 7 M 11 4 H 14 V 7 M 4 11 V 14 H 7 M 11 14 H 14 V 11"
-                                  Stroke="#ECECEC" StrokeThickness="1.3" Stretch="None"/>
-                            <Polygon Points="9,6.2 11.8,9 9,11.8 6.2,9" Fill="{StaticResource Accent}"/>
-                        </Grid>
-                    </Border>
-                    <TextBlock Text="Video NR" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
-
-                    <Border Width="1" Height="16" Background="{StaticResource BorderSubtle}" Margin="12,0,6,0"/>
+                    <Viewbox Width="26" Height="23" Margin="3,0,8,0">
+                        <Canvas Width="30" Height="26">
+                            <Path Fill="{StaticResource Accent}" Data="M0,2 H7 L14,16 L21,2 H28 L16,25 H12 Z"/>
+                            <Path Fill="{StaticResource Accent}" Data="M11,1 L18,5 L11,9 Z"/>
+                        </Canvas>
+                    </Viewbox>
+                    <TextBlock Text="Video NR" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    <Border Style="{StaticResource Hairline}" Margin="17,0,8,0"/>
 
                     <Button x:Name="ProjectButton" Style="{StaticResource TitleBarButton}" Content="Projeto ▾" Click="OpenSegmentMenu">
                         <Button.ContextMenu>
@@ -135,7 +132,7 @@
 
             <Border x:Name="QueuePane" Background="{StaticResource ChromeBg}">
                 <DockPanel>
-                    <Border DockPanel.Dock="Top" Padding="15,0,10,0" Height="42" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,0,0,1">
+                    <Border DockPanel.Dock="Top" Padding="15,0,10,0" Height="48" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,0,0,1">
                         <DockPanel>
                             <Button x:Name="AddButton" DockPanel.Dock="Right" Style="{StaticResource TransportButton}" Click="AddFiles"
                                     ToolTip="Importar vídeos (Ctrl+O)" AutomationProperties.Name="Importar vídeos">
@@ -228,27 +225,29 @@
             <!-- Preview -->
             <Grid Grid.Column="2" Background="{StaticResource ChromeBg}">
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="42"/>
+                    <RowDefinition Height="48"/>
                     <RowDefinition Height="*"/>
                     <RowDefinition Height="46"/>
                 </Grid.RowDefinitions>
-                <DockPanel Margin="14,0,10,0">
-                    <Button x:Name="SampleButton" DockPanel.Dock="Right" Content="Prévia NR" HorizontalAlignment="Right" VerticalAlignment="Center"
-                            Style="{StaticResource ToolButton}" Click="SampleClick" ToolTip="Renderizar até 3 segundos do trecho atual com NR"/>
-                    <TextBlock Text="Monitor" Style="{StaticResource PanelTitle}"/>
-                    <Border x:Name="VideoTag" Visibility="Collapsed" Margin="12,0" VerticalAlignment="Center">
-                        <TextBlock x:Name="VideoTagText" Text="Original" FontSize="12" Style="{StaticResource SecondaryText}" TextTrimming="CharacterEllipsis"/>
-                    </Border>
-                </DockPanel>
-
-                <Border Grid.Row="1" Background="{StaticResource ViewportBg}" ClipToBounds="True" MouseLeftButtonUp="PreviewClick">
+                <Border Grid.RowSpan="2" Background="{StaticResource ViewportBg}" ClipToBounds="True" MouseLeftButtonUp="PreviewClick">
                     <Grid>
+                        <Grid.Resources>
+                            <Style TargetType="MediaElement">
+                                <Setter Property="Margin" Value="0,48,0,0"/>
+                            </Style>
+                        </Grid.Resources>
+                        <Border Background="{StaticResource ChromeBg}" Height="48" VerticalAlignment="Top">
+                            <TextBlock Text="Monitor" Margin="14,0" Style="{StaticResource PanelTitle}"/>
+                        </Border>
                         <MediaElement x:Name="Player" LoadedBehavior="Manual" UnloadedBehavior="Close" Stretch="Uniform" ScrubbingEnabled="True"
                                       MediaOpened="MediaReady" MediaFailed="MediaFailure" MediaEnded="MediaFinished"/>
 
                         <MediaElement x:Name="SamplePlayer" LoadedBehavior="Manual" UnloadedBehavior="Close" Stretch="Uniform"
                                       Visibility="Collapsed" MediaEnded="SampleEnded" MediaFailed="SampleFailed" Panel.ZIndex="2"/>
-                        <Viewbox Stretch="Uniform" StretchDirection="DownOnly" Margin="18,12" MaxWidth="430" MaxHeight="300">
+                        <Button x:Name="SampleButton" Content="Prévia NR" HorizontalAlignment="Right" VerticalAlignment="Top"
+                                Margin="10" Padding="9,5" Panel.ZIndex="3" Click="SampleClick"
+                                ToolTip="Renderizar até 3 segundos da montagem com o NR deste trecho"/>
+                        <Viewbox Stretch="Uniform" StretchDirection="DownOnly" Margin="18,60,18,12" MaxWidth="430" MaxHeight="300">
                             <StackPanel x:Name="VideoPlaceholder" Width="390" HorizontalAlignment="Center" VerticalAlignment="Center">
                                 <Viewbox Width="172" Height="94" Margin="0,0,0,16" Visibility="{Binding Visibility, ElementName=EmptyOpenButton}">
                                     <Canvas Width="172" Height="94">
@@ -275,6 +274,13 @@
                                 </StackPanel>
                             </StackPanel>
                         </Viewbox>
+
+                        <Grid Margin="70,0,106,0" Panel.ZIndex="3" VerticalAlignment="Top">
+                        <Border x:Name="VideoTag" Visibility="Collapsed" Background="{StaticResource OverlayBg}" BorderBrush="{StaticResource BorderControl}"
+                                BorderThickness="1" Padding="8,3" CornerRadius="3" Margin="10" HorizontalAlignment="Left" VerticalAlignment="Top">
+                            <TextBlock x:Name="VideoTagText" Text="Original" FontSize="11" Style="{StaticResource SecondaryText}"/>
+                        </Border>
+                        </Grid>
                     </Grid>
                 </Border>
 
@@ -423,8 +429,8 @@
                             <!-- Bottom-Right: Multi-Track Lanes + Clips + Playhead -->
                             <Grid Grid.Row="1" Grid.Column="1">
                                 <TextBlock x:Name="EmptyTimelineHint" Text="Arraste um vídeo para uma faixa"
-                                           Style="{StaticResource MutedText}" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                           IsHitTestVisible="False" TextTrimming="CharacterEllipsis" Margin="14,0" Panel.ZIndex="1"/>
+                                           Style="{StaticResource MutedText}" FontSize="11.5" HorizontalAlignment="Center" VerticalAlignment="Top"
+                                           IsHitTestVisible="False" TextTrimming="CharacterEllipsis" Margin="14,18,14,0" Panel.ZIndex="1"/>
 
                                 <ScrollViewer x:Name="TimelineScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
                                               ScrollChanged="TimelineScrollChanged" PreviewMouseWheel="TimelineMouseWheel" SizeChanged="ResizeTimeline"
@@ -461,7 +467,7 @@
                     <DockPanel Grid.Row="2" Margin="14,7,9,7">
                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
                             <TextBlock x:Name="TrimLabel" Style="{StaticResource SecondaryText}" FontSize="11.5" VerticalAlignment="Center" Margin="10,0,12,0"/>
-                            <Button x:Name="MarkStartButton" Content="In" FontFamily="{StaticResource MonoFont}" Click="MarkStartClick" Padding="7,5" FontSize="11.5" Margin="0,0,4,0" ToolTip="Aparar início do clipe selecionado na agulha (I)"/>
+                            <Button x:Name="MarkStartButton" Content="Início" FontFamily="{StaticResource MonoFont}" Click="MarkStartClick" Padding="7,5" FontSize="11.5" Margin="0,0,4,0" ToolTip="Aparar início do clipe selecionado na agulha (I)"/>
                             <TextBox x:Name="StartTime" Tag="start" Style="{StaticResource TimecodeBox}" AutomationProperties.Name="Início do trecho"
                                      ToolTip="Início no vídeo fonte (HH:MM:SS.mmm · Enter para aplicar)"
                                      LostKeyboardFocus="TimecodeLostFocus" KeyDown="TimecodeKeyDown"/>
@@ -469,7 +475,7 @@
                             <TextBox x:Name="EndTime" Tag="end" Style="{StaticResource TimecodeBox}" AutomationProperties.Name="Fim do trecho"
                                      ToolTip="Fim no vídeo fonte (HH:MM:SS.mmm · Enter para aplicar)"
                                      LostKeyboardFocus="TimecodeLostFocus" KeyDown="TimecodeKeyDown"/>
-                            <Button x:Name="MarkEndButton" Content="Out" FontFamily="{StaticResource MonoFont}" Click="MarkEndClick" Padding="7,5" FontSize="11.5" Margin="4,0,4,0" ToolTip="Aparar fim do clipe selecionado na agulha (O)"/>
+                            <Button x:Name="MarkEndButton" Content="Fim" FontFamily="{StaticResource MonoFont}" Click="MarkEndClick" Padding="7,5" FontSize="11.5" Margin="4,0,4,0" ToolTip="Aparar fim do clipe selecionado na agulha (O)"/>
                             <Button x:Name="ResetTrimButton" Style="{StaticResource IconButton}" Click="ResetTrim" Padding="7,5" ToolTip="Restaurar duração completa do vídeo neste clipe">
                                 <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE72C;" FontSize="11"/>
                             </Button>
@@ -485,7 +491,7 @@
             <!-- Export stays reachable while adjustment controls scroll together. -->
             <Border Grid.Column="4" Grid.RowSpan="3" Background="{StaticResource ChromeBg}">
                 <DockPanel>
-                    <Border DockPanel.Dock="Top" Height="42" Padding="15,0" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,0,0,1">
+                    <Border DockPanel.Dock="Top" Height="48" Padding="15,0" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,0,0,1">
                         <DockPanel>
                             <CheckBox x:Name="NrSwitch" DockPanel.Dock="Right" IsChecked="True" Style="{StaticResource Switch}" Click="ToggleNr"
                                       AutomationProperties.Name="Ativar melhoria NR"/>

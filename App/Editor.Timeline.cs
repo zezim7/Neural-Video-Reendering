@@ -727,7 +727,7 @@ public partial class Editor
             cardGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(3) });
             cardGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
-            var colorBar = new Border { Background = stripeBrush };
+            var colorBar = new Border { Background = isSelected ? accentBrush : stripeBrush };
             Grid.SetRow(colorBar, 0);
             cardGrid.Children.Add(colorBar);
             DrawWaveform(cardGrid, seg, blockWidth, stripeBrush);
@@ -764,6 +764,16 @@ public partial class Editor
                     contentDock.Children.Add(badge);
                 }
 
+                if (blockWidth >= 192 && FindClipByPath(seg.SourcePath)?.Thumbnail is ImageSource preview)
+                {
+                    var poster = new Image
+                    {
+                        Source = preview, Width = 54, Height = 31,
+                        Stretch = Stretch.UniformToFill, Margin = new Thickness(0, 0, 8, 0)
+                    };
+                    DockPanel.SetDock(poster, Dock.Left);
+                    contentDock.Children.Add(poster);
+                }
                 var labels = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
                 labels.Children.Add(new TextBlock
                 {
@@ -907,7 +917,7 @@ public partial class Editor
             {
                 var label = new TextBlock
                 {
-                    Text = TrimSelection.Format(t),
+                    Text = TrimSelection.Format(t, step < 1),
                     FontFamily = monoFont,
                     FontSize = 11,
                     Foreground = labelBrush
