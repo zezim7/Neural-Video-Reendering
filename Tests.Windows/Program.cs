@@ -32,6 +32,9 @@ internal static class Program
             VideoFixture.EncodeStillVideo(chart, source, 60, 30);
             var editor = new Editor(Path.Combine(dir, "settings.json")) { WindowState = WindowState.Normal };
             editor.Show();
+            editor.Width = 1440;
+            editor.Height = 900;
+            Snapshot(editor, "editor-empty.png");
             editor.AddPaths([source], true, targetTrackIndex: 0);
             editor.AddPaths([source], true, targetTrackIndex: 1, dropTimelineSeconds: 1);
             editor.EditedExportRadio.IsChecked = true;
@@ -47,6 +50,12 @@ internal static class Program
             layer.Expanded = true;
             editor.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
             if (chevron.Text != "▾") throw new InvalidOperationException("A seta deve acompanhar a camada expandida.");
+            Snapshot(editor, "editor-workspace.png");
+            editor.Width = 1060;
+            editor.Height = 680;
+            Snapshot(editor, "editor-compact.png");
+            editor.Width = 1440;
+            editor.Height = 900;
             layer.Expanded = false;
             layer.Enabled = false;
             if (editor.PresetsGrid.IsEnabled || editor.SavePresetButton.IsEnabled)
