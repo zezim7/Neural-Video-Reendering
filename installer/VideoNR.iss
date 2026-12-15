@@ -38,7 +38,8 @@ UninstallDisplayName=Video NR ({#GpuVendor})
 Compression=lzma2/fast
 SolidCompression=no
 WizardStyle=modern
-CloseApplications=force
+AppMutex=VideoNR.Editor.Running
+CloseApplications=no
 CloseApplicationsFilter=VideoNR.exe,Engine.exe,veyra_qml_ui.exe
 RestartApplications=no
 
@@ -48,9 +49,6 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
-
-[Dirs]
-Name: "{app}\motor"; Permissions: users-modify
 
 [Files]
 Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
