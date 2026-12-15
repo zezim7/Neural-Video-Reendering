@@ -39,7 +39,7 @@ internal static class CompressedVideo
         // Check major type, format type and format data, then compare decoder parameters.
         if (native.IsEqual(expected, out var equal) < 0 || (equal & 7) != 7 ||
             !SamePair(native, expected, MfMtFrameSize) || !SamePair(native, expected, MfMtFrameRate))
-            throw new InvalidDataException("Os trechos exigem conversão.");
+            throw new InvalidDataException($"Os trechos exigem conversão (formato {equal}).");
         if (!SameHeader(native, expected)) throw new InvalidDataException("Parâmetros do codec incompatíveis.");
     }
 

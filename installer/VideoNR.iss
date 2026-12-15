@@ -40,7 +40,6 @@ SolidCompression=no
 WizardStyle=modern
 AppMutex=VideoNR.Editor.Running
 CloseApplications=no
-CloseApplicationsFilter=VideoNR.exe,Engine.exe,veyra_qml_ui.exe
 RestartApplications=no
 
 [Languages]
@@ -59,3 +58,29 @@ Name: "{autodesktop}\Video NR"; Filename: "{app}\VideoNR.exe"; Tasks: desktopico
 
 [Run]
 Filename: "{app}\VideoNR.exe"; Description: "{cm:LaunchProgram,Video NR}"; Flags: nowait postinstall skipifsilent shellexec
+
+[CustomMessages]
+brazilianportuguese.DifferentEngine=O motor nesta pasta pertence a outro pacote ou está incompleto. Desinstale o pacote antigo antes de trocar de fabricante.
+english.DifferentEngine=This folder contains a different or incomplete engine. Uninstall the previous package before switching GPU vendors.
+
+[Code]
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Folder, Manifest, Content: String;
+  Raw: AnsiString;
+begin
+  Result := '';
+  Folder := ExpandConstant('{app}\motor\');
+  if not DirExists(Folder) then Exit;
+  Manifest := Folder + 'package-manifest.json';
+  if not FileExists(Manifest) then
+    Manifest := Folder + 'versions\2.2.0\package-manifest.json';
+  Result := CustomMessage('DifferentEngine');
+  if not LoadStringFromFile(Manifest, Raw) then Exit;
+  Content := Uppercase(String(Raw));
+  StringChangeEx(Content, ' ', '', True);
+  StringChangeEx(Content, #9, '', True);
+  StringChangeEx(Content, #10, '', True);
+  StringChangeEx(Content, #13, '', True);
+  if Pos('"GPUPACKAGE":"{#GpuVendor}"', Content) > 0 then Result := '';
+end;

@@ -319,7 +319,8 @@ internal static class VideoConcatenator
             }
             else
             {
-                CheckHr(reader.GetCurrentMediaType(MfSourceReaderFirstVideoStream, out curVideo), "Native format");
+                CheckHr(reader.GetNativeMediaType(MfSourceReaderFirstVideoStream, 0, out curVideo), "Native format");
+                CheckHr(reader.SetCurrentMediaType(MfSourceReaderFirstVideoStream, IntPtr.Zero, curVideo), "Use compressed video");
                 CompressedVideo.CheckType(curVideo, compressed);
             }
             byte[]? pixels = null, scaled = null;

@@ -370,7 +370,12 @@ try
         var lastConcatProgress = 0;
         System.Diagnostics.Trace.Listeners.Add(new System.Diagnostics.ConsoleTraceListener());
         var mode = VideoConcatenator.Concatenate([seg1Mp4, seg2Mp4], mergedMp4, preferHevc: false, p => lastConcatProgress = p, CancellationToken.None);
-        AssertEqual(VideoConcatenator.Mode.Copy, mode, "Compatible H.264 cuts skip recompression");
+        AssertTrue(mode != VideoConcatenator.Mode.Copy, "Mixed resolutions require conversion");
+        var passthrough = Path.Combine(tempDir, "copy.mp4");
+        var copied = VideoConcatenator.Concatenate([seg1Mp4, seg1Mp4], passthrough, false, null, CancellationToken.None);
+        AssertEqual(VideoConcatenator.Mode.Copy, copied, "Compatible H.264 cuts skip recompression");
+        AssertEqual(30, MediaFoundationFrameCodec.ReadFrameTimes(passthrough, CancellationToken.None).Count,
+            "Passthrough retains every frame");
         AssertEqual(10000, lastConcatProgress, "VideoConcatenator reaches 100%");
         AssertTrue(File.Exists(mergedMp4) && new FileInfo(mergedMp4).Length > 0, "VideoConcatenator creates non-empty output");
 
