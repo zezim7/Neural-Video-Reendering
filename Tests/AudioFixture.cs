@@ -3,7 +3,7 @@ using static VideoNR.Services.MediaFoundationInterop;
 
 internal static class AudioFixture
 {
-    internal static double FindToneOnset(string path)
+    internal static double FindToneOnset(string path, double after = 0)
     {
         CheckHr(MFStartup(MfApiVersion, MfStartupNoSocket), "test MFStartup");
         IMFSourceReader? reader = null;
@@ -35,7 +35,7 @@ internal static class AudioFixture
                         var pcm = new short[bytes / 2];
                         Marshal.Copy(data, pcm, 0, pcm.Length);
                         for (var j = 0; j < pcm.Length; j += 2)
-                            if (Math.Abs((int)pcm[j]) > 3000)
+                            if (pts / 10000000.0 + j / 96000.0 >= after && Math.Abs((int)pcm[j]) > 3000)
                                 return pts / 10000000.0 + j / 96000.0;
                     }
                     if ((flags & MfSourceReaderFlagEndOfStream) != 0) break;

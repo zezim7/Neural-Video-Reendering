@@ -280,7 +280,7 @@ internal static class MediaFoundationFrameCodec
         int cropX,
         int cropY,
         int cropW,
-        int cropH)
+        int cropH, byte[]? reuse = null, bool opaque = true)
     {
         IMFMediaBuffer? buffer = null;
         IMF2DBuffer? buffer2d = null;
@@ -311,7 +311,7 @@ internal static class MediaFoundationFrameCodec
             }
 
             var dstStride = cropW * 4;
-            var dst = new byte[checked(dstStride * cropH)];
+            var dst = reuse ?? new byte[checked(dstStride * cropH)];
             var xOffsetBytes = cropX * 4L;
             for (var row = 0; row < cropH; row++)
             {
@@ -319,8 +319,8 @@ internal static class MediaFoundationFrameCodec
                 Marshal.Copy(srcRow, dst, row * dstStride, dstStride);
             }
 
-            for (var i = 3; i < dst.Length; i += 4)
-                dst[i] = 0xFF;
+            if (opaque)
+                for (var i = 3; i < dst.Length; i += 4) dst[i] = 0xFF;
 
             return new RawImage(dst, cropW, cropH);
         }

@@ -554,6 +554,15 @@ try
         var mergedMixedMp4 = Path.Combine(tempDir, "merged-mixed-av.mp4");
         EncodeAudioVideoMp4(greenImg, segAvMp4, frameCount: 15, fps: 30);
         VideoConcatenator.Concatenate([seg1Mp4, segAvMp4], mergedMixedMp4, preferHevc: false, null, CancellationToken.None);
+        var proxyFile = Path.Combine(tempDir, "proxy.mp4");
+        VideoConcatenator.MakeProxy(segAvMp4, proxyFile, _ => { }, CancellationToken.None);
+        AssertTrue(MediaFoundationFrameCodec.TryProbe(proxyFile) is { HasAudio: true }, "Proxy retains audio");
+        var repeated = Path.Combine(tempDir, "many-cuts.mp4");
+        var thirty = Enumerable.Range(0, 30).Select(i => i % 2 == 0 ? seg1Mp4 : segAvMp4).ToArray();
+        VideoConcatenator.Concatenate(thirty, repeated, false, null, CancellationToken.None);
+        foreach (var mark in new[] { 0, 7, 14 })
+            AssertNear(mark + .65, AudioFixture.FindToneOnset(repeated, mark + .25), $"Audio marker after {mark} seconds", .070);
+        AssertNear(15, MediaFoundationFrameCodec.TryGetDuration(repeated) ?? 0, "Thirty half-second cuts", .09);
         var mixedProbe = MediaFoundationFrameCodec.TryProbe(mergedMixedMp4);
         var onset = AudioFixture.FindToneOnset(mergedMixedMp4);
         AssertNear(0.65, onset, "Tone begins 150 ms after silent half-second clip", .065);
@@ -563,6 +572,20 @@ try
         AssertPixelNear(MediaFoundationFrameCodec.DecodeFrame(mergedMixedMp4, 0.75), 80, 60, 0, 220, 0, "VideoConcatenator mixed A/V second half green");
     }
 
+    long pcmFrames = 0;
+    for (var part = 0; part < 30; part++)
+    {
+        long offset = part * 5000000L;
+        var pcm = new PcmTimeline(offset, (start, bytes, from, count) =>
+        {
+            AssertEqual(pcmFrames, start, "No overlapping PCM");
+            pcmFrames += count;
+        });
+        for (int frame = 0; frame < 24000; frame += 1024)
+            pcm.Enqueue(offset + PcmTimeline.ToTime(frame), new byte[4096]);
+        pcm.Drain(offset + 5000000L, true, CancellationToken.None);
+        AssertEqual((part + 1) * 24000L, pcmFrames, "Final audio block clipped at cut");
+    }
     var snapTest = new TimelineSequence();
     snapTest.AddClipAt("reference", 5, 10, 1);
     var moving = snapTest.AddClipAt("moving", 3, 2, 0)!;
