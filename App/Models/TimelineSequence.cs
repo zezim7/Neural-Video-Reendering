@@ -38,30 +38,12 @@ internal sealed class TimelineSequence
     public int TrackCount => tracks.Count;
     public bool IsEmpty => segments.Count == 0;
 
-    public double TotalDuration
-    {
-        get
-        {
-            var maxEnd = 0.0;
-            for (var i = 0; i < segments.Count; i++)
-            {
-                if (segments[i].TimelineEnd > maxEnd)
-                    maxEnd = segments[i].TimelineEnd;
-            }
-            return maxEnd;
-        }
-    }
-
+    private double? totalDuration;
+    private double activeDuration;
+    public double TotalDuration => totalDuration ??= segments.Count == 0 ? 0 : segments.Max(s => s.TimelineEnd);
     public double ActiveDuration
     {
-        get
-        {
-            var slices = Composition;
-            var sum = 0.0;
-            for (var i = 0; i < slices.Count; i++)
-                sum += slices[i].Duration;
-            return sum;
-        }
+        get { EnsureComposition(); return activeDuration; }
     }
 
     public int EnabledCount
@@ -180,7 +162,7 @@ internal sealed class TimelineSequence
             timelineStart: resolvedStart,
             trackIndex: clampedTrack);
 
-        segments.Add(segment);
+        segments.Add(Attach(segment));
         return segment;
     }
 
@@ -195,40 +177,61 @@ internal sealed class TimelineSequence
         return null;
     }
 
-    // Public segment and track properties can also change outside sequence methods.
-    // Compare only values that affect the cut list. NR edits reuse the same segment references.
-    private readonly record struct Layout(TimelineSegment Item, int Track, bool Active,
-        double Start, double SourceStart, double SourceEnd);
-    private Layout[] layout = [];
+    // A segment belongs to one sequence. History and export snapshots are detached clones.
     private readonly List<CompositionSlice> composition = [];
+    private int visibilityMask = -1;
     internal int CompositionBuilds { get; private set; }
 
-    private Layout Geometry(TimelineSegment s) =>
-        new(s, s.TrackIndex, IsSegmentActive(s), s.TimelineStart, s.SourceStart, s.SourceEnd);
+    private void Invalidate()
+    {
+        visibilityMask = -1;
+        totalDuration = null;
+    }
+
+    private TimelineSegment Attach(TimelineSegment item)
+    {
+        item.GeometryChanged = Invalidate;
+        Invalidate();
+        return item;
+    }
+
+    private void Reset()
+    {
+        foreach (var item in segments) item.GeometryChanged = null;
+        segments.Clear();
+        tracks.Clear();
+        Invalidate();
+    }
+
+    private void EnsureComposition()
+    {
+        // Track visibility may be edited directly. There are at most six tracks.
+        int mask = 0;
+        for (int i = 0; i < tracks.Count; i++)
+            if (tracks[i].Visible) mask |= 1 << i;
+        if (mask == visibilityMask) return;
+        RebuildComposition();
+        activeDuration = composition.Sum(s => s.Duration);
+        visibilityMask = mask;
+    }
 
     private List<CompositionSlice> Composition
     {
-        get
-        {
-            var stale = layout.Length != segments.Count;
-            for (int i = 0; !stale && i < segments.Count; i++)
-                stale = layout[i] != Geometry(segments[i]);
-            if (stale) RebuildComposition();
-            return composition;
-        }
+        get { EnsureComposition(); return composition; }
     }
+
+    internal int CompositionCount => Composition.Count;
 
     public List<CompositionSlice> ResolveComposition() => [.. Composition];
 
     private void RebuildComposition()
     {
         CompositionBuilds++;
-        layout = segments.Select(Geometry).ToArray();
         composition.Clear();
         var events = new List<(double Time, bool Start, int Index)>(segments.Count * 2);
         for (var i = 0; i < segments.Count; i++)
         {
-            if (!layout[i].Active) continue;
+            if (!IsSegmentActive(segments[i])) continue;
             events.Add((segments[i].TimelineStart, true, i));
             events.Add((segments[i].TimelineEnd, false, i));
         }
@@ -369,7 +372,7 @@ internal sealed class TimelineSequence
             trackIndex: seg.TrackIndex);
 
         seg.SourceEnd = cutSourceTime;
-        segments.Insert(idx + 1, right);
+        segments.Insert(idx + 1, Attach(right));
         return (seg, right);
     }
 
@@ -483,7 +486,7 @@ internal sealed class TimelineSequence
         var copyStart = FindNonOverlappingStart(seg.TrackIndex, seg.TimelineEnd, seg.Duration, ignoreSegmentId: null);
         var copy = seg.Clone(preserveId: false);
         copy.TimelineStart = copyStart;
-        segments.Add(copy);
+        segments.Add(Attach(copy));
         return copy;
     }
 
@@ -497,7 +500,9 @@ internal sealed class TimelineSequence
         var removedStart = seg.TimelineStart;
         var removedDur = seg.Duration;
         var removedTrack = seg.TrackIndex;
+        seg.GeometryChanged = null;
         segments.RemoveAt(idx);
+        Invalidate();
 
         if (ripple && removedDur > 0)
         {
@@ -543,8 +548,18 @@ internal sealed class TimelineSequence
     public bool UsesLockedTrack(string path) => segments.Any(s => IsTrackLocked(s.TrackIndex)
         && s.SourcePath.Equals(path, StringComparison.OrdinalIgnoreCase));
 
-    public int RemoveBySourcePath(string sourcePath) =>
-        UsesLockedTrack(sourcePath) ? 0 : segments.RemoveAll(s => s.SourcePath.Equals(sourcePath, StringComparison.OrdinalIgnoreCase));
+    public int RemoveBySourcePath(string sourcePath)
+    {
+        if (UsesLockedTrack(sourcePath)) return 0;
+        var removed = segments.RemoveAll(s =>
+        {
+            if (!s.SourcePath.Equals(sourcePath, StringComparison.OrdinalIgnoreCase)) return false;
+            s.GeometryChanged = null;
+            return true;
+        });
+        if (removed > 0) Invalidate();
+        return removed;
+    }
 
     public void UpdateSourceDuration(string sourcePath, double duration)
     {
@@ -578,8 +593,7 @@ internal sealed class TimelineSequence
     public bool TryClear()
     {
         if (tracks.Any(t => t.Locked)) return false;
-        segments.Clear();
-        tracks.Clear();
+        Reset();
         tracks.Add(new TimelineTrackInfo(0));
         tracks.Add(new TimelineTrackInfo(1));
         return true;
@@ -592,14 +606,13 @@ internal sealed class TimelineSequence
 
     public void RestoreSnapshot(TimelineStateSnapshot snapshot)
     {
-        segments.Clear();
-        tracks.Clear();
+        Reset();
         foreach (var track in snapshot.Tracks)
             tracks.Add(track.Clone());
         while (tracks.Count < 2)
             tracks.Add(new TimelineTrackInfo(tracks.Count));
         foreach (var seg in snapshot.Segments)
-            segments.Add(seg.Clone(preserveId: true));
+            segments.Add(Attach(seg.Clone(preserveId: true)));
     }
 
     public double SnapTime(double rawSeconds, double thresholdSeconds, double? playheadSeconds = null, Guid? ignoreSegmentId = null)

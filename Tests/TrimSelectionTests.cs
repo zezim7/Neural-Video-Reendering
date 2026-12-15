@@ -610,6 +610,24 @@ try
     snapTest.Tracks[1].Visible = false;
     AssertTrue(snapTest.LocateCompositionAt(11) == null, "Visibility invalidates composition");
 
+    var blocked = snapTest.SnapMove(10.03, 3, .08, null, moving.Id);
+    snapTest.MoveSegmentTo(moving.Id, blocked.Start, 1);
+    AssertTrue(moving.TimelineEnd <= 10 || moving.TimelineStart >= 15, "Snapping cannot override same-track collisions");
+
+    var dense = new TimelineSequence();
+    for (int i = 0; i < 500; i++) dense.AppendClip("sample", 1);
+    AssertNear(500, dense.ActiveDuration, "Initial active length");
+    var denseBuilds = dense.CompositionBuilds;
+    for (int i = 0; i < 1800; ++i)
+        AssertTrue(dense.LocateCompositionAt(i / 60d) != null, "Thirty seconds of timeline positions");
+    AssertEqual(denseBuilds, dense.CompositionBuilds, "No recomposition across 1800 positions on 500 clips");
+    dense.Segments[0].Enabled = false;
+    AssertNear(499, dense.ActiveDuration, "Direct edit invalidates composition");
+    dense.Segments[^1].SourceEnd = .25;
+    AssertNear(499.25, dense.TotalDuration, "Trim invalidates cached timeline length");
+    dense.RemoveBySourcePath("sample");
+    AssertNear(0, dense.ActiveDuration, "Removing a source invalidates composition");
+
     var movie = Path.Combine(tempDir, "source.mp4");
     File.WriteAllText(movie, "");
     var library = new List<ClipItem> { new(movie) { Duration = 7 } };
@@ -618,6 +636,13 @@ try
     var localCut = projectSeq.SplitSegmentAt(firstCut.Id, 3)!.Value.Right;
     var profile = new SegmentNrProfile(true, [new SavedLayer(true, 1, .5, .7, .3)]);
     AssertEqual(1, ExportQuality.Plan(projectSeq.SnapshotComposition(), profile).Count, "Redundant cuts coalesce");
+    var twenty = new TimelineSequence();
+    var piece = twenty.AppendClip(movie, 20)!;
+    for (int second = 1; second < 20; ++second)
+        piece = twenty.SplitSegmentAt(piece.Id, second)!.Value.Right;
+    var planned = ExportQuality.Plan(twenty.SnapshotComposition(), profile);
+    AssertEqual(1, planned.Count, "Twenty consecutive cuts require one export");
+    AssertNear(20, planned[0].Duration, "Combining cuts preserves the complete input");
     localCut.UseCustomNr = true;
     localCut.CustomNr = new(false, []);
     AssertEqual(2, ExportQuality.Plan(projectSeq.SnapshotComposition(), profile).Count, "Distinct NR profiles stay separate");

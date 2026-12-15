@@ -16,8 +16,7 @@ public partial class Editor
     private bool nrGesture;
     private readonly DispatcherTimer recoveryTimer = new() { Interval = TimeSpan.FromSeconds(3) };
     private readonly DispatcherTimer gestureTimer = new() { Interval = TimeSpan.FromMilliseconds(450) };
-    private readonly string recoveryFile = Path.Combine(Path.GetDirectoryName(SettingsStore.DefaultPath)!,
-        "Recovery", $"{Environment.ProcessId}-{Guid.NewGuid():N}.vnr");
+    private readonly string recoveryFile;
     private string? recoveredFrom;
     private int Quality => QualityPicker.SelectedItem is QualityOption option ? option.Mbps : 0;
     private sealed record QualityOption(int Mbps)
@@ -34,7 +33,7 @@ public partial class Editor
         recoveryTimer.Tick += (_, _) =>
         {
             recoveryTimer.Stop();
-            if (!projectDirty || settingsPath != null) return;
+            if (!projectDirty) return;
             if (!WriteDocument(recoveryFile)) recoveryTimer.Start();
             else if (recoveredFrom != null) { DeleteRecovery(recoveredFrom); recoveredFrom = null; }
         };
@@ -67,7 +66,7 @@ public partial class Editor
         if (!projectDirty && projectFile == null && clips.Count == 0 && sequence.IsEmpty && !history.CanUndo) return;
         EndPreview();
         projectDirty = true;
-        if (!recoveryTimer.IsEnabled && settingsPath == null) recoveryTimer.Start();
+        if (!recoveryTimer.IsEnabled) recoveryTimer.Start();
         RefreshProjectName();
     }
 
@@ -134,6 +133,7 @@ public partial class Editor
     private void FinishRecovery()
     {
         recoveryTimer.Stop();
+        EndGesture();
         projectDirty = false;
         DeleteRecovery(recoveryFile);
         DeleteRecovery(recoveredFrom);
@@ -188,6 +188,9 @@ public partial class Editor
     internal void LoadProject(string path, bool recovering = false)
     {
         if (busy) return;
+        // Confirm before reading the current document so a requested save is not lost on reload.
+        bool reloadingCurrent = string.Equals(projectFile, path, StringComparison.OrdinalIgnoreCase);
+        if (reloadingCurrent && !ConfirmCloseProject()) return;
         ProjectDocument doc;
         var relinked = false;
         try
@@ -204,7 +207,7 @@ public partial class Editor
             Status.Text = $"Não foi possível abrir o projeto. {e.Message}";
             return;
         }
-        if (!ConfirmCloseProject()) return;
+        if (!reloadingCurrent && !ConfirmCloseProject()) return;
         applyingProject = true;
         try
         {

@@ -56,11 +56,24 @@ internal sealed class TimelineSegment
     public string SourcePath { get; }
     public string SourceName => Path.GetFileName(SourcePath);
     public double SourceDuration { get; set; }
-    public double SourceStart { get; set; }
-    public double SourceEnd { get; set; }
-    public double TimelineStart { get; set; }
-    public int TrackIndex { get; set; }
-    public bool Enabled { get; set; } = true;
+    private double sourceStart, sourceEnd, timelineStart;
+    private int trackIndex;
+    private bool enabled = true;
+    internal Action? GeometryChanged { get; set; }
+
+    public double SourceStart { get => sourceStart; set => Set(ref sourceStart, value); }
+    public double SourceEnd { get => sourceEnd; set => Set(ref sourceEnd, value); }
+    public double TimelineStart { get => timelineStart; set => Set(ref timelineStart, value); }
+    public int TrackIndex { get => trackIndex; set => Set(ref trackIndex, value); }
+    public bool Enabled { get => enabled; set => Set(ref enabled, value); }
+
+    private void Set<T>(ref T field, T value) where T : IEquatable<T>
+    {
+        if (field.Equals(value)) return;
+        field = value;
+        GeometryChanged?.Invoke();
+    }
+
     public int ColorIndex { get; set; }
     public bool UseCustomNr { get; set; }
     public SegmentNrProfile? CustomNr { get; set; }

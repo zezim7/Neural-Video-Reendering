@@ -85,6 +85,8 @@ public partial class Editor : Window
     internal Editor(string? settingsPath)
     {
         this.settingsPath = settingsPath;
+        recoveryFile = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(settingsPath ?? SettingsStore.DefaultPath))!,
+            "Recovery", $"{Environment.ProcessId}-{Guid.NewGuid():N}.vnr");
         history = new TimelineHistory(clips, SavedGlobal, SetGlobal);
         InitializeComponent();
         WindowDarkMode.Apply(this, RootGrid);
@@ -466,7 +468,7 @@ public partial class Editor : Window
         ScreenPrintButton.IsEnabled = ImagePrintButton.IsEnabled = EmptyPrintButton.IsEnabled = hasEngine;
         FramePrintButton.IsEnabled = hasEngine && (sequence.LocateCompositionAt(timelinePosition) is not null || sequence.IsEmpty && clip is not null);
 
-        var activeSlices = sequence.ResolveComposition();
+        var sliceCount = sequence.CompositionCount;
         if (IsBatchExportMode)
         {
             var edited = EditedExportRadio.IsChecked == true;
@@ -477,10 +479,10 @@ public partial class Editor : Window
         }
         else
         {
-            ExportModeHint.Text = activeSlices.Count > 1 ? "Composição multi-faixa em 1 MP4" : "1 vídeo final com áudio";
-            ExportButton.IsEnabled = hasEngine && activeSlices.Count > 0;
-            ExportButton.Content = activeSlices.Count > 1
-                ? $"Exportar sequência ({activeSlices.Count})"
+            ExportModeHint.Text = sliceCount > 1 ? "Composição multi-faixa em 1 MP4" : "1 vídeo final com áudio";
+            ExportButton.IsEnabled = hasEngine && sliceCount > 0;
+            ExportButton.Content = sliceCount > 1
+                ? $"Exportar sequência ({sliceCount})"
                 : "Exportar sequência";
         }
 
@@ -832,6 +834,7 @@ public partial class Editor : Window
     private void AddLayerClick(object sender, RoutedEventArgs e)
     {
         if (layers.Count >= LayerLimit) return;
+        EndGesture();
         RecordNrEdit();
         var added = new NrLayer();
         added.PropertyChanged += OnDisplayedLayerChanged;
@@ -858,6 +861,7 @@ public partial class Editor : Window
         if (layers.Count >= LayerLimit || sender is not FrameworkElement { DataContext: NrLayer layer }) return;
         var index = layers.IndexOf(layer);
         if (index < 0) return;
+        EndGesture();
         RecordNrEdit();
         var clone = layer.CloneCollapsed();
         clone.PropertyChanged += OnDisplayedLayerChanged;
@@ -870,6 +874,7 @@ public partial class Editor : Window
     private void RemoveLayerClick(object sender, RoutedEventArgs e)
     {
         if (sender is not FrameworkElement { DataContext: NrLayer layer }) return;
+        EndGesture();
         RecordNrEdit();
         layer.PropertyChanged -= OnDisplayedLayerChanged;
         layers.Remove(layer);
@@ -894,8 +899,10 @@ public partial class Editor : Window
         var targets = layers.Where(l => l.Enabled).ToList();
         if (targets.Count == 0) return;
 
+        EndGesture();
         foreach (var layer in targets)
             layer.ApplyPreset(preset);
+        EndGesture();
 
         CommitCurrentNrScopeState();
         Status.Text = $"Predefinição \"{preset.Name}\" aplicada.";
