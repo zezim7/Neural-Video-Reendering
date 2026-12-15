@@ -16,7 +16,8 @@ internal sealed record ExportRequest(
     string ModelTag,
     string[] EncodedLayers,
     int MaxFrames = 0,
-    bool AllowOverwrite = false);
+    bool AllowOverwrite = false,
+    int BitrateMbps = 0);
 
 internal sealed class VideoExporter
 {
@@ -28,6 +29,12 @@ internal sealed class VideoExporter
         {
             args.Add("--max-frames");
             args.Add(request.MaxFrames.ToString(CultureInfo.InvariantCulture));
+        }
+        if (request.BitrateMbps != 0)
+        {
+            if (!ExportQuality.Choices.Contains(request.BitrateMbps)) throw new ArgumentOutOfRangeException(nameof(request));
+            args.Add("--bitrate");
+            args.Add(request.BitrateMbps.ToString(CultureInfo.InvariantCulture));
         }
         args.Add(request.EnginePath);
         args.Add(request.InputPath);

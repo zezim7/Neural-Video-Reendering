@@ -5,6 +5,7 @@ namespace VideoNR.Services;
 // Source presentation timestamps in Media Foundation's 100 ns time base.
 internal sealed class FrameTimes(IEnumerable<long> samples)
 {
+    internal int Count => ticks.Length;
     private readonly long[] ticks = samples.Distinct().Order().ToArray();
 
     internal double AtOrBefore(double seconds)

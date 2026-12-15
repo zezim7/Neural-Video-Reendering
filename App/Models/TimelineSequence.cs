@@ -38,30 +38,12 @@ internal sealed class TimelineSequence
     public int TrackCount => tracks.Count;
     public bool IsEmpty => segments.Count == 0;
 
-    public double TotalDuration
-    {
-        get
-        {
-            var maxEnd = 0.0;
-            for (var i = 0; i < segments.Count; i++)
-            {
-                if (segments[i].TimelineEnd > maxEnd)
-                    maxEnd = segments[i].TimelineEnd;
-            }
-            return maxEnd;
-        }
-    }
-
+    private double? totalDuration;
+    private double activeDuration;
+    public double TotalDuration => totalDuration ??= segments.Count == 0 ? 0 : segments.Max(s => s.TimelineEnd);
     public double ActiveDuration
     {
-        get
-        {
-            var slices = ResolveComposition();
-            var sum = 0.0;
-            for (var i = 0; i < slices.Count; i++)
-                sum += slices[i].Duration;
-            return sum;
-        }
+        get { EnsureComposition(); return activeDuration; }
     }
 
     public int EnabledCount
@@ -180,7 +162,7 @@ internal sealed class TimelineSequence
             timelineStart: resolvedStart,
             trackIndex: clampedTrack);
 
-        segments.Add(segment);
+        segments.Add(Attach(segment));
         return segment;
     }
 
@@ -195,93 +177,105 @@ internal sealed class TimelineSequence
         return null;
     }
 
-    /// <summary>
-    /// Resolves all visible, enabled segments across tracks (higher TrackIndex overrides lower TrackIndex)
-    /// into an ordered list of non-overlapping playback/export slices.
-    /// </summary>
-    public List<CompositionSlice> ResolveComposition()
+    // A segment belongs to one sequence. History and export snapshots are detached clones.
+    private readonly List<CompositionSlice> composition = [];
+    private int visibilityMask = -1;
+    internal int CompositionBuilds { get; private set; }
+
+    private void Invalidate()
     {
-        var active = new List<TimelineSegment>(segments.Count);
+        visibilityMask = -1;
+        totalDuration = null;
+    }
+
+    private TimelineSegment Attach(TimelineSegment item)
+    {
+        item.GeometryChanged = Invalidate;
+        Invalidate();
+        return item;
+    }
+
+    private void Reset()
+    {
+        foreach (var item in segments) item.GeometryChanged = null;
+        segments.Clear();
+        tracks.Clear();
+        Invalidate();
+    }
+
+    private void EnsureComposition()
+    {
+        // Track visibility may be edited directly. There are at most six tracks.
+        int mask = 0;
+        for (int i = 0; i < tracks.Count; i++)
+            if (tracks[i].Visible) mask |= 1 << i;
+        if (mask == visibilityMask) return;
+        RebuildComposition();
+        activeDuration = composition.Sum(s => s.Duration);
+        visibilityMask = mask;
+    }
+
+    private List<CompositionSlice> Composition
+    {
+        get { EnsureComposition(); return composition; }
+    }
+
+    internal int CompositionCount => Composition.Count;
+
+    public List<CompositionSlice> ResolveComposition() => [.. Composition];
+
+    private void RebuildComposition()
+    {
+        CompositionBuilds++;
+        composition.Clear();
+        var events = new List<(double Time, bool Start, int Index)>(segments.Count * 2);
         for (var i = 0; i < segments.Count; i++)
         {
-            if (IsSegmentActive(segments[i]))
-                active.Add(segments[i]);
+            if (!IsSegmentActive(segments[i])) continue;
+            events.Add((segments[i].TimelineStart, true, i));
+            events.Add((segments[i].TimelineEnd, false, i));
         }
-
-        if (active.Count == 0) return [];
-
-        var cuts = new List<double>(active.Count * 2);
-        for (var i = 0; i < active.Count; i++)
+        events.Sort();
+        var active = new SortedSet<(int Track, int ReverseIndex)>();
+        for (int i = 0; i + 1 < events.Count; ++i)
         {
-            cuts.Add(active[i].TimelineStart);
-            cuts.Add(active[i].TimelineEnd);
-        }
-        cuts.Sort();
+            var (t0, start, index) = events[i];
+            var key = (segments[index].TrackIndex, -index);
+            if (start) active.Add(key);
+            else active.Remove(key);
 
-        var uniqueCuts = new List<double>(cuts.Count);
-        for (var i = 0; i < cuts.Count; i++)
-        {
-            if (uniqueCuts.Count == 0 || cuts[i] > uniqueCuts[^1])
-                uniqueCuts.Add(cuts[i]);
-        }
-
-        var result = new List<CompositionSlice>();
-        for (var i = 0; i < uniqueCuts.Count - 1; i++)
-        {
-            var t0 = uniqueCuts[i];
-            var t1 = uniqueCuts[i + 1];
-            if (TimeSpan.FromSeconds(t1).Ticks == TimeSpan.FromSeconds(t0).Ticks) continue;
-            var mid = (t0 + t1) * 0.5;
-
-            TimelineSegment? winner = null;
-            for (var j = 0; j < active.Count; j++)
-            {
-                var candidate = active[j];
-                if (mid >= candidate.TimelineStart && mid <= candidate.TimelineEnd)
-                {
-                    if (winner is null || candidate.TrackIndex > winner.TrackIndex)
-                        winner = candidate;
-                }
-            }
-
-            if (winner is null) continue;
-
+            double t1 = events[i + 1].Time;
+            if (active.Count == 0 || TimeSpan.FromSeconds(t1).Ticks == TimeSpan.FromSeconds(t0).Ticks)
+                continue;
+            var winner = segments[-active.Max.ReverseIndex];
             var srcStart = winner.SourceStart + (t0 - winner.TimelineStart);
             var srcEnd = winner.SourceStart + (t1 - winner.TimelineStart);
-
-            if (result.Count > 0
-                && result[^1].Segment.Id == winner.Id
-                && result[^1].TimelineEnd == t0
-                && Math.Abs(result[^1].SourceEnd - srcStart) < 1e-4)
-            {
-                var prev = result[^1];
-                result[^1] = prev with { TimelineEnd = t1, SourceEnd = srcEnd };
-            }
+            if (composition.Count > 0 && composition[^1].Segment == winner
+                && composition[^1].TimelineEnd == t0)
+                composition[^1] = composition[^1] with { TimelineEnd = t1, SourceEnd = srcEnd };
             else
-            {
-                result.Add(new CompositionSlice(winner, t0, t1, srcStart, srcEnd));
-            }
+                composition.Add(new CompositionSlice(winner, t0, t1, srcStart, srcEnd));
         }
-
-        return result;
     }
 
     public List<CompositionSlice> SnapshotComposition() =>
-        ResolveComposition().Select(s => s with { Segment = s.Segment.Clone(preserveId: true) }).ToList();
+        Composition.Select(s => s with { Segment = s.Segment.Clone(preserveId: true) }).ToList();
 
     public IEnumerable<TimelineSegment> EditedSegments() =>
         segments.Where(IsSegmentActive).OrderBy(s => s.TimelineStart).ThenBy(s => s.TrackIndex);
 
     public CompositionSlice? LocateCompositionAt(double timelineSeconds)
     {
-        var slices = ResolveComposition();
+        var slices = Composition;
         if (slices.Count == 0) return null;
-        for (var i = 0; i < slices.Count; i++)
+        int lo = 0, hi = slices.Count;
+        while (lo < hi)
         {
-            var s = slices[i];
-            if (timelineSeconds >= s.TimelineStart && timelineSeconds < s.TimelineEnd)
-                return s;
+            int mid = lo + (hi - lo) / 2;
+            if (slices[mid].TimelineEnd <= timelineSeconds) lo = mid + 1;
+            else hi = mid;
         }
+        if (lo < slices.Count && timelineSeconds >= slices[lo].TimelineStart) return slices[lo];
 
         var last = slices[^1];
         if (Math.Abs(timelineSeconds - last.TimelineEnd) <= 1e-3)
@@ -291,7 +285,7 @@ internal sealed class TimelineSequence
 
     public CompositionSlice? FindNextCompositionSliceAfter(double timelineSeconds)
     {
-        var slices = ResolveComposition();
+        var slices = Composition;
         for (var i = 0; i < slices.Count; i++)
         {
             if (slices[i].TimelineEnd > timelineSeconds + 1e-4)
@@ -302,7 +296,7 @@ internal sealed class TimelineSequence
 
     public CompositionSlice? FindNextCompositionSlice(CompositionSlice current)
     {
-        var slices = ResolveComposition();
+        var slices = Composition;
         for (var i = 0; i < slices.Count; i++)
         {
             var candidate = slices[i];
@@ -378,7 +372,7 @@ internal sealed class TimelineSequence
             trackIndex: seg.TrackIndex);
 
         seg.SourceEnd = cutSourceTime;
-        segments.Insert(idx + 1, right);
+        segments.Insert(idx + 1, Attach(right));
         return (seg, right);
     }
 
@@ -492,7 +486,7 @@ internal sealed class TimelineSequence
         var copyStart = FindNonOverlappingStart(seg.TrackIndex, seg.TimelineEnd, seg.Duration, ignoreSegmentId: null);
         var copy = seg.Clone(preserveId: false);
         copy.TimelineStart = copyStart;
-        segments.Add(copy);
+        segments.Add(Attach(copy));
         return copy;
     }
 
@@ -506,7 +500,9 @@ internal sealed class TimelineSequence
         var removedStart = seg.TimelineStart;
         var removedDur = seg.Duration;
         var removedTrack = seg.TrackIndex;
+        seg.GeometryChanged = null;
         segments.RemoveAt(idx);
+        Invalidate();
 
         if (ripple && removedDur > 0)
         {
@@ -552,8 +548,18 @@ internal sealed class TimelineSequence
     public bool UsesLockedTrack(string path) => segments.Any(s => IsTrackLocked(s.TrackIndex)
         && s.SourcePath.Equals(path, StringComparison.OrdinalIgnoreCase));
 
-    public int RemoveBySourcePath(string sourcePath) =>
-        UsesLockedTrack(sourcePath) ? 0 : segments.RemoveAll(s => s.SourcePath.Equals(sourcePath, StringComparison.OrdinalIgnoreCase));
+    public int RemoveBySourcePath(string sourcePath)
+    {
+        if (UsesLockedTrack(sourcePath)) return 0;
+        var removed = segments.RemoveAll(s =>
+        {
+            if (!s.SourcePath.Equals(sourcePath, StringComparison.OrdinalIgnoreCase)) return false;
+            s.GeometryChanged = null;
+            return true;
+        });
+        if (removed > 0) Invalidate();
+        return removed;
+    }
 
     public void UpdateSourceDuration(string sourcePath, double duration)
     {
@@ -587,8 +593,7 @@ internal sealed class TimelineSequence
     public bool TryClear()
     {
         if (tracks.Any(t => t.Locked)) return false;
-        segments.Clear();
-        tracks.Clear();
+        Reset();
         tracks.Add(new TimelineTrackInfo(0));
         tracks.Add(new TimelineTrackInfo(1));
         return true;
@@ -601,20 +606,35 @@ internal sealed class TimelineSequence
 
     public void RestoreSnapshot(TimelineStateSnapshot snapshot)
     {
-        segments.Clear();
-        tracks.Clear();
+        Reset();
         foreach (var track in snapshot.Tracks)
             tracks.Add(track.Clone());
         while (tracks.Count < 2)
             tracks.Add(new TimelineTrackInfo(tracks.Count));
         foreach (var seg in snapshot.Segments)
-            segments.Add(seg.Clone(preserveId: true));
+            segments.Add(Attach(seg.Clone(preserveId: true)));
     }
 
     public double SnapTime(double rawSeconds, double thresholdSeconds, double? playheadSeconds = null, Guid? ignoreSegmentId = null)
     {
-        if (thresholdSeconds <= 0) return Math.Max(0, rawSeconds);
-        var best = Math.Max(0, rawSeconds);
+        return SnapTarget(rawSeconds, thresholdSeconds, playheadSeconds, ignoreSegmentId) ?? Math.Max(0, rawSeconds);
+    }
+
+    internal (double Start, double? Guide) SnapMove(double start, double duration,
+        double threshold, double? playhead, Guid ignore)
+    {
+        var left = SnapTarget(start, threshold, playhead, ignore);
+        var right = SnapTarget(start + duration, threshold, playhead, ignore);
+        if (right is { } end && end >= duration &&
+            (left is null || Math.Abs(end - (start + duration)) < Math.Abs(left.Value - start)))
+            return (end - duration, end);
+        return (left ?? start, left);
+    }
+
+    private double? SnapTarget(double rawSeconds, double thresholdSeconds, double? playheadSeconds, Guid? ignoreSegmentId)
+    {
+        if (thresholdSeconds <= 0) return null;
+        double? best = null;
         var bestDist = thresholdSeconds;
 
         void Consider(double candidate)

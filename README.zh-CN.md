@@ -18,6 +18,16 @@
 
 全局 NR 最多支持四层，每层分别设置分辨率、强度、色调和结构。选中片段可覆盖全局设置。AMD 内部神经处理分辨率上限为 1080p，选择原生或 1440p 时也适用。
 
+## 开发版的项目与预览功能
+
+以下功能已加入 `main` 分支，尚未包含在 v1.4.0 中。
+
+- 使用 **Projeto** 将媒体路径、轨道、剪辑、NR 配置及导出设置保存到 `.vnr` 文件。请保留原始视频。移动视频后，在重新打开项目时指定新位置并再次保存。
+- 编辑后约三秒会写入恢复副本。意外退出后，请直接启动编辑器以恢复项目。清空或移除视频后，撤销操作也会恢复媒体库。
+- **Prévia NR** 从播放头开始渲染当前可见片段，最长三秒。在 **Projeto** 中可以显示音频波形，或为选中的片段创建最高 1280 × 720 的临时代理。导出时使用原始视频。
+- 请根据显卡和已安装的引擎检查推荐的 NR 模型。可选择自动质量或 6 到 200 Mbps 的码率。固定码率下的大小估算不含音频。导出过程中会显示预计剩余时间。
+- 在 AMD 和 NVIDIA 之间切换时，请先卸载旧版本再使用同一目录。
+
 ## 帧与静态图像
 
 按 `P` 处理当前视频帧，按 `Ctrl+Shift+P` 截取屏幕区域，或按 `Ctrl+V` 粘贴图片。也可以打开图片文件。逐帧导航使用 Windows 提供的显示时间戳，支持可变帧率。
@@ -68,6 +78,9 @@
 | `Ctrl` + `Shift` + `P` | 屏幕截图并应用 NR |
 | `Ctrl` + `V` | 粘贴剪贴板图片应用 NR |
 | `Ctrl` + `O` | 打开视频文件 |
+| `Ctrl+Shift+O` | 打开项目 |
+| `Ctrl+S` | 保存项目 |
+| `Ctrl+Shift+S` | 项目另存为 |
 | `C` / `S` | 在播放头切分 |
 | `Ctrl+D` / `E` | 复制 / 启用或停用所选片段 |
 | `G` / `F` | 闭合未锁定轨道的空隙 / 适应时间线宽度 |
@@ -116,7 +129,7 @@ python scripts/package-windows.py --vendor AMD --stage-dir dist/stage
 ./installer/build-installer.ps1 -Vendor AMD
 ```
 
-手动运行 GitHub Actions 会在 Windows 上生成 `.exe` 安装程序、便携 ZIP 与 `SHA256SUMS.txt` 并验证两个便携包；勾选发布选项即可创建发行版。
+推送 `v*` 标签时，GitHub Actions 会并行构建 NVIDIA 和 AMD 包，检查可执行文件，生成校验和，并在发布前打开两个 ZIP 中的程序。手动运行还会测试安装、修复、显卡厂商冲突和卸载。为拉取请求添加 `test-installers` 标签可测试当前提交，无需上传安装包。移除并重新添加标签可再次测试。
 
 ### 项目结构
 
@@ -132,6 +145,8 @@ python scripts/package-windows.py --vendor AMD --stage-dir dist/stage
 │   ├── Editor.xaml.cs          # 标题栏、队列、预设与快捷键
 │   ├── Editor.Playback.cs      # 播放器、时间标尺、剪辑、拖动与按显示时间戳逐帧步进
 │   ├── Editor.Export.cs        # 批量导出与 NR 截图处理流程
+│   ├── Editor.Project.cs       # 项目保存与恢复
+│   ├── Editor.Preview.cs       # NR 预览、代理与音频波形
 │   ├── PrintPreviewWindow.*    # 交互式前后对比与 1:1 平移缩放预览窗口
 │   └── ScreenCaptureOverlay.*  # 多显示器区域截图遮罩窗口
 ├── Engine.cpp                  # 原生 C++20 共享内存适配器（支持 --max-frames）

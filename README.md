@@ -18,6 +18,16 @@ Drag clips from the library onto the timeline. The highest visible track with an
 
 The global profile supports four layers with individual resolution, intensity, tone and structure. Select a segment to override that profile. AMD neural processing is capped at 1080p internally, including the Native and 1440p options.
 
+## Projects and playback in the development build
+
+These changes are on `main` and are not included in v1.4.0.
+
+- Use **Projeto** to save a `.vnr` file with media paths, tracks, edits, NR profiles and export settings. Keep the source videos. If you move one, locate it when reopening the project and save again.
+- Edits schedule a recovery copy after three seconds. After an interruption, launch the editor without arguments to recover your work. Undo restores the library after clearing or removing media.
+- **Prévia NR** renders up to three seconds from the playhead within the visible cut. In **Projeto**, enable waveforms or create a temporary editing proxy up to 1280 × 720 for the selected clip. Exports use the source videos.
+- Check the suggested NR model against your GPU and installed engine. Choose automatic quality or a bitrate from 6 to 200 Mbps. The fixed-bitrate size estimate excludes audio. The editor estimates remaining time during export.
+- When switching between AMD and NVIDIA, uninstall the previous package before reusing its folder.
+
 ## Video frames and stills
 
 Press `P` for the current frame, `Ctrl+Shift+P` for a screen region, or `Ctrl+V` to paste. You can also open a still image. Frame stepping uses the source presentation timestamps available through Windows and supports variable frame rates.
@@ -68,6 +78,9 @@ Press `P` for the current frame, `Ctrl+Shift+P` for a screen region, or `Ctrl+V`
 | `Ctrl` + `Shift` + `P` | Screen capture print with NR |
 | `Ctrl` + `V` | Paste clipboard image for NR |
 | `Ctrl` + `O` | Open video files |
+| `Ctrl+Shift+O` | Open a project |
+| `Ctrl+S` | Save the project |
+| `Ctrl+Shift+S` | Save the project as |
 | `C` / `S` | Split at the playhead |
 | `Ctrl+D` / `E` | Duplicate / enable or disable the selected segment |
 | `G` / `F` | Close gaps on unlocked tracks / fit timeline to view |
@@ -116,7 +129,7 @@ python scripts/package-windows.py --vendor AMD --stage-dir dist/stage
 ./installer/build-installer.ps1 -Vendor AMD
 ```
 
-A manual GitHub Actions run builds the `.exe` installers, portable ZIPs, and `SHA256SUMS.txt`, and verifies both portable ZIPs on Windows. Select the release option to publish them.
+GitHub Actions builds the NVIDIA and AMD packages in parallel for `v*` tags, checks the executables, generates checksums and opens both ZIPs before publishing. Manual runs also test installation, repair, GPU vendor conflicts and uninstall. Apply the `test-installers` label to a pull request to run these checks on the current commit without uploading package artifacts. Remove and reapply the label to test again.
 
 ### Repository Structure
 
@@ -132,6 +145,8 @@ A manual GitHub Actions run builds the `.exe` installers, portable ZIPs, and `SH
 │   ├── Editor.xaml.cs          # Window chrome, queue, presets, shortcuts
 │   ├── Editor.Playback.cs      # Player, time ruler, trim, scrubbing & presentation-timestamp stepping
 │   ├── Editor.Export.cs        # Batch export and NR print workflows
+│   ├── Editor.Project.cs       # Project files and recovery
+│   ├── Editor.Preview.cs       # NR samples, proxies and waveforms
 │   ├── PrintPreviewWindow.*    # Interactive before/after & 1:1 pan/zoom inspection modal
 │   └── ScreenCaptureOverlay.*  # Multi-monitor region capture overlay
 ├── Engine.cpp                  # Native C++20 shared-memory adapter (supports --max-frames)

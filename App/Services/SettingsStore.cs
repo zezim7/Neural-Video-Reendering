@@ -28,7 +28,8 @@ internal sealed record UserSettings(
     double InspectorWidth = 316,
     double TimelineHeight = 236,
     bool QueueOpen = true,
-    List<SavedCustomPreset>? CustomPresets = null);
+    List<SavedCustomPreset>? CustomPresets = null,
+    int BitrateMbps = 0, bool ModelSelected = false);
 
 internal static class SettingsStore
 {

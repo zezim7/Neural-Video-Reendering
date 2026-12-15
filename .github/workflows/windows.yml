@@ -23,9 +23,9 @@ permissions:
 
 jobs:
   build-and-release:
-    if: github.event.action != 'labeled' || github.event.label.name == 'test-packages'
+    if: github.event.action != 'labeled' || github.event.label.name == 'test-packages' || github.event.label.name == 'test-installers'
     env:
-      BUILD_PACKAGES: ${{ startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'test-packages') }}
+      BUILD_PACKAGES: ${{ startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'test-packages') || (github.event.action == 'labeled' && github.event.label.name == 'test-installers') }}
     runs-on: windows-2022
     timeout-minutes: 60
     steps:
@@ -75,16 +75,24 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw 'Falha ao instalar o Inno Setup via Chocolatey.' }
           }
 
-          foreach ($vendor in 'NVIDIA', 'AMD') {
-            python scripts/package-windows.py --vendor $vendor --stage-dir dist/stage
-            if ($LASTEXITCODE -ne 0) { throw "Falha ao empacotar o pacote $vendor." }
-
-            ./installer/build-installer.ps1 -Vendor $vendor -Version $version -PublishDir "dist/stage/$vendor" -OutputDir dist
-            if ($LASTEXITCODE -ne 0) { throw "Falha ao gerar o instalador $vendor." }
-
-            Remove-Item -Recurse -Force "dist/stage/$vendor"
+          $workspace = $PWD.Path
+          $tasks = foreach ($vendor in 'NVIDIA', 'AMD') {
+            Start-Job -ArgumentList $workspace,$vendor,$version -ScriptBlock {
+              param($root, $vendor, $version)
+              $ErrorActionPreference = 'Stop'
+              Set-Location $root
+              python scripts/package-windows.py --vendor $vendor --stage-dir dist/stage
+              if ($LASTEXITCODE -ne 0) { throw "Falha no ZIP $vendor." }
+              ./installer/build-installer.ps1 -Vendor $vendor -Version $version -PublishDir "dist/stage/$vendor" -OutputDir dist
+              Remove-Item -Recurse -Force "dist/stage/$vendor"
+            }
           }
-          if (Test-Path dist/stage) { Remove-Item -Recurse -Force dist/stage }
+          try {
+            $tasks | Wait-Job | Receive-Job -ErrorAction Stop
+            if ($tasks.State -ne 'Completed') { throw 'Falha ao gerar pacotes.' }
+          } finally {
+            $tasks | Remove-Job -Force
+          }
 
           $releaseFiles = @(
             'VideoNR-NVIDIA-Setup-win-x64.exe',
@@ -93,6 +101,15 @@ jobs:
             'VideoNR-AMD-win64.zip'
           )
           $lines = foreach ($file in $releaseFiles) {
+            if ($file.EndsWith('.exe')) {
+              $stream = [IO.File]::OpenRead((Join-Path $PWD "dist/$file"))
+              try {
+                $reader = [System.Reflection.PortableExecutable.PEReader]::new($stream)
+                try {
+                  if (!$reader.PEHeaders.PEHeader -or $stream.Length -lt 1MB) { throw "Instalador inválido em $file." }
+                } finally { $reader.Dispose() }
+              } finally { $stream.Dispose() }
+            }
             $hash = (Get-FileHash -Algorithm SHA256 (Join-Path dist $file)).Hash.ToLowerInvariant()
             "$hash  $file"
           }
@@ -100,6 +117,9 @@ jobs:
       - name: Testar a primeira abertura dos ZIPs
         if: env.BUILD_PACKAGES == 'true'
         run: ./scripts/test-package.ps1 -Directory dist
+      - name: Instalar, atualizar, abrir e desinstalar os dois pacotes
+        if: env.BUILD_PACKAGES == 'true' && github.event_name != 'push'
+        run: ./scripts/test-package.ps1 -Directory dist -Installer
       - name: Disponibilizar instalador NVIDIA (.exe)
         if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'test-packages')
         uses: actions/upload-artifact@v4

@@ -18,15 +18,56 @@ internal static class VideoConcatenator
         string outputPath,
         bool preferHevc,
         Action<int>? onProgress,
-        CancellationToken cancellationToken, bool allowOverwrite = false) =>
-        Task.Run(() => Concatenate(inputPaths, outputPath, preferHevc, onProgress, cancellationToken, allowOverwrite), cancellationToken);
+        CancellationToken cancellationToken, bool allowOverwrite = false, int bitrateMbps = 0) =>
+        Task.Run(() => Concatenate(inputPaths, outputPath, preferHevc, onProgress, cancellationToken, allowOverwrite, bitrateMbps), cancellationToken);
 
-    internal static void Concatenate(
+    internal static Mode Concatenate(
         IReadOnlyList<string> inputPaths,
         string outputPath,
         bool preferHevc,
         Action<int>? onProgress,
-        CancellationToken cancellationToken, bool allowOverwrite = false)
+        CancellationToken cancellationToken, bool allowOverwrite = false, int bitrateMbps = 0)
+    {
+        return WriteWithFallback(inputPaths, outputPath, preferHevc, onProgress, cancellationToken, allowOverwrite, bitrateMbps, false);
+    }
+
+    internal static void MakeProxy(string input, string output, Action<int> progress, CancellationToken token) =>
+        WriteWithFallback([input], output, false, progress, token, false, 4, true);
+
+    internal enum Mode { Copy, Hardware, Software }
+
+    private static Mode WriteWithFallback(IReadOnlyList<string> paths, string destination, bool hevc,
+        Action<int>? report, CancellationToken token, bool overwrite, int bitrate, bool proxy)
+    {
+        var lastProgress = -1;
+        void Notify(int current)
+        {
+            if (current < 10000 && current - lastProgress < 10) return;
+            lastProgress = current;
+            report?.Invoke(current);
+        }
+        foreach (var mode in new[] { Mode.Copy, Mode.Hardware, Mode.Software })
+        {
+            if (proxy && mode == Mode.Copy) continue;
+            token.ThrowIfCancellationRequested();
+            try
+            {
+                WriteParts(paths, destination, hevc, report == null ? null : Notify, token, overwrite, bitrate, proxy, mode);
+                return mode;
+            }
+            catch (Exception ex) when (mode != Mode.Software && (ex is InvalidDataException or COMException ||
+                ex is IOException { InnerException: not null }))
+            {
+                // Each attempt owns its staging directory. Never retry a failed final move.
+                System.Diagnostics.Trace.WriteLine($"Video NR {mode}: {ex.Message}");
+            }
+        }
+        throw new InvalidOperationException("Nenhum modo de exportação disponível.");
+    }
+
+    private static void WriteParts(IReadOnlyList<string> inputPaths, string outputPath, bool preferHevc,
+        Action<int>? onProgress, CancellationToken cancellationToken, bool allowOverwrite,
+        int bitrateMbps, bool proxy, Mode mode)
     {
         if (!OperatingSystem.IsWindows())
             throw new PlatformNotSupportedException("A junção de vídeos via Media Foundation está disponível apenas no Windows.");
@@ -35,7 +76,7 @@ internal static class VideoConcatenator
 
         cancellationToken.ThrowIfCancellationRequested();
         using var output = new OutputTransaction(outputPath);
-        if (inputPaths.Count == 1)
+        if (inputPaths.Count == 1 && !proxy)
         {
             File.Copy(inputPaths[0], output.StagedPath);
             output.Commit(allowOverwrite, cancellationToken);
@@ -65,6 +106,15 @@ internal static class VideoConcatenator
 
         var targetW = AlignEven(Math.Max(16, firstValid!.Width));
         var targetH = AlignEven(Math.Max(16, firstValid.Height));
+        if (proxy)
+        {
+            var scale = Math.Min(1d, Math.Min(1280d / targetW, 720d / targetH));
+            targetW = Math.Max(16, (int)(targetW * scale) & ~1);
+            targetH = Math.Max(16, (int)(targetH * scale) & ~1);
+        }
+        if (mode == Mode.Copy && probes.Any(p => p.Width != targetW || p.Height != targetH ||
+            p.FrameRate != firstValid.FrameRate))
+            throw new InvalidDataException("Resoluções ou taxas incompatíveis.");
         var fpsValue = firstValid.FrameRate is { } rate && double.IsFinite(rate) && rate >= 1 && rate <= 240
             ? rate
             : 30.0;
@@ -80,22 +130,25 @@ internal static class VideoConcatenator
         CheckHr(MFStartup(MfApiVersion, MfStartupNoSocket), "MFStartup");
         IMFAttributes? writerAttrs = null;
         IMFSinkWriter? writer = null;
+        IMFMediaType? compressed = null;
         try
         {
             CheckHr(MFCreateAttributes(out writerAttrs, 2), "MFCreateAttributes");
             CheckHr(writerAttrs.SetUINT32(in MfSinkWriterDisableThrottling, 1), "SetUINT32(DisableThrottling)");
-            CheckHr(writerAttrs.SetUINT32(in MfReadWriteEnableHardwareTransforms, 0), "SetUINT32(HardwareTransforms)");
+            CheckHr(writerAttrs.SetUINT32(in MfReadWriteEnableHardwareTransforms, mode == Mode.Hardware ? 1u : 0u), "SetUINT32(HardwareTransforms)");
 
             CheckHr(MFCreateSinkWriterFromURL(output.StagedPath, IntPtr.Zero, writerAttrs, out writer), "MFCreateSinkWriterFromURL");
 
-            var videoStreamIndex = ConfigureVideoStream(writer, targetW, targetH, fpsNum, fpsDen, preferHevc);
+            if (mode == Mode.Copy) compressed = CompressedVideo.OpenType(inputPaths[0], preferHevc);
+            var videoStreamIndex = compressed != null
+                ? CompressedVideo.Configure(writer, compressed)
+                : ConfigureVideoStream(writer, targetW, targetH, fpsNum, fpsDen, preferHevc, bitrateMbps);
             uint? audioStreamIndex = anyAudio ? TryConfigureAudioStream(writer) ?? throw new IOException("Falha ao configurar a faixa AAC.") : null;
 
             CheckHr(writer.BeginWriting(), "BeginWriting");
 
             var timelineOffsetHns = 0L;
             var lastWrittenVideoPts = -1L;
-            var lastWrittenAudioEnd = 0L;
 
             for (var i = 0; i < inputPaths.Count; i++)
             {
@@ -111,17 +164,12 @@ internal static class VideoConcatenator
                     defaultFrameDurationHns,
                     timelineOffsetHns,
                     ref lastWrittenVideoPts,
-                    ref lastWrittenAudioEnd,
+                    compressed,
                     totalExpectedHns,
                     onProgress,
                     cancellationToken);
 
                 timelineOffsetHns += segDurationHns;
-                if (audioStreamIndex is { } audioIdx && lastWrittenAudioEnd < timelineOffsetHns)
-                {
-                    WriteAudioSilence(writer, audioIdx, lastWrittenAudioEnd, timelineOffsetHns - lastWrittenAudioEnd, cancellationToken);
-                    lastWrittenAudioEnd = timelineOffsetHns;
-                }
             }
 
             CheckHr(writer.Finalize(), "Finalize");
@@ -134,6 +182,7 @@ internal static class VideoConcatenator
         finally
         {
             ReleaseCom(writer);
+            ReleaseCom(compressed);
             ReleaseCom(writerAttrs);
             _ = MFShutdown();
         }
@@ -145,12 +194,12 @@ internal static class VideoConcatenator
         int height,
         uint fpsNum,
         uint fpsDen,
-        bool preferHevc)
+        bool preferHevc, int bitrateMbps)
     {
         var packedSize = Pack2UInt32((uint)width, (uint)height);
         var packedRate = Pack2UInt32(fpsNum, fpsDen);
         var packedPar = Pack2UInt32(1u, 1u);
-        var bitrate = (uint)Math.Clamp((long)width * height * 16L, 10_000_000L, 50_000_000L);
+        var bitrate = bitrateMbps > 0 ? checked((uint)bitrateMbps * 1_000_000u) : (uint)Math.Clamp((long)width * height * 16L, 10_000_000L, 50_000_000L);
 
         var codecGuid = preferHevc ? MfVideoFormatHevc : MfVideoFormatH264;
         IMFMediaType? outType = null;
@@ -239,7 +288,7 @@ internal static class VideoConcatenator
         long defaultFrameDurationHns,
         long timelineOffsetHns,
         ref long lastWrittenVideoPts,
-        ref long lastWrittenAudioEnd,
+        IMFMediaType? compressed,
         long totalExpectedHns,
         Action<int>? onProgress,
         CancellationToken cancellationToken)
@@ -252,18 +301,33 @@ internal static class VideoConcatenator
         try
         {
             CheckHr(MFCreateAttributes(out readerAttrs, 1), "MFCreateAttributes(reader)");
-            CheckHr(readerAttrs.SetUINT32(in MfSourceReaderEnableVideoProcessing, 1), "SetUINT32(EnableVideoProcessing)");
+            if (compressed == null) CheckHr(readerAttrs.SetUINT32(in MfSourceReaderEnableVideoProcessing, 1), "SetUINT32(EnableVideoProcessing)");
             CheckHr(MFCreateSourceReaderFromURL(inputPath, readerAttrs, out reader), "MFCreateSourceReaderFromURL");
 
             CheckHr(reader.SetStreamSelection(MfSourceReaderAllStreams, false), "DeselectAll");
             CheckHr(reader.SetStreamSelection(MfSourceReaderFirstVideoStream, true), "SelectVideo");
 
-            CheckHr(MFCreateMediaType(out reqVideo), "MFCreateMediaType(reqVideo)");
-            CheckHr(reqVideo.SetGUID(in MfMtMajorType, in MfMediaTypeVideo), "SetGUID(Video)");
-            CheckHr(reqVideo.SetGUID(in MfMtSubtype, in MfVideoFormatRgb32), "SetGUID(RGB32)");
-            CheckHr(reader.SetCurrentMediaType(MfSourceReaderFirstVideoStream, IntPtr.Zero, reqVideo), "SetCurrentMediaType(video)");
-            CheckHr(reader.GetCurrentMediaType(MfSourceReaderFirstVideoStream, out curVideo), "GetCurrentMediaType(video)");
-            var layout = MediaFoundationFrameCodec.ReadVideoLayout(curVideo);
+            MediaFoundationFrameCodec.VideoSampleLayout layout = default;
+            if (compressed == null)
+            {
+                CheckHr(MFCreateMediaType(out reqVideo), "MFCreateMediaType(reqVideo)");
+                CheckHr(reqVideo.SetGUID(in MfMtMajorType, in MfMediaTypeVideo), "SetGUID(Video)");
+                CheckHr(reqVideo.SetGUID(in MfMtSubtype, in MfVideoFormatRgb32), "SetGUID(RGB32)");
+                CheckHr(reader.SetCurrentMediaType(MfSourceReaderFirstVideoStream, IntPtr.Zero, reqVideo), "SetCurrentMediaType(video)");
+                CheckHr(reader.GetCurrentMediaType(MfSourceReaderFirstVideoStream, out curVideo), "GetCurrentMediaType(video)");
+                layout = MediaFoundationFrameCodec.ReadVideoLayout(curVideo);
+            }
+            else
+            {
+                CheckHr(reader.GetNativeMediaType(MfSourceReaderFirstVideoStream, 0, out curVideo), "Native format");
+                CheckHr(reader.SetCurrentMediaType(MfSourceReaderFirstVideoStream, IntPtr.Zero, curVideo), "Use compressed video");
+                CompressedVideo.CheckType(curVideo, compressed);
+            }
+            byte[]? pixels = null, scaled = null;
+            var audio = audioStreamIndex is { } stream
+                ? new PcmTimeline(timelineOffsetHns, (time, data, offset, count) =>
+                    PcmTimeline.Write(writer, stream, time, data, offset, count))
+                : null;
 
             var readAudio = false;
             if (audioStreamIndex.HasValue && probe.HasAudio)
@@ -336,22 +400,34 @@ internal static class VideoConcatenator
 
                             var localPts = Math.Max(0L, ts - segmentOrigin.Value);
                             var outPts = timelineOffsetHns + localPts;
-                            if (outPts <= lastWrittenVideoPts)
-                                outPts = lastWrittenVideoPts + Math.Max(1L, defaultFrameDurationHns / 2);
-
-                            var frame = MediaFoundationFrameCodec.ExtractBgraFromSample(
-                                sample, layout.BufH, layout.DefaultStride, layout.CropX, layout.CropY, layout.CropW, layout.CropH);
-                            var normalized = frame.Width == targetW && frame.Height == targetH
-                                ? frame
-                                : FitLetterbox(frame, targetW, targetH);
-
-                            WriteVideoFrame(writer, videoStreamIndex, normalized, outPts, sampleDuration);
+                            if (compressed != null)
+                            {
+                                if (rawDur <= 0 || ts < segmentOrigin.Value)
+                                    throw new InvalidDataException("Tempo de vídeo incompatível.");
+                                CompressedVideo.Copy(writer, videoStreamIndex, sample, ts, outPts, frameCount == 0, lastWrittenVideoPts);
+                            }
+                            else
+                            {
+                                if (outPts <= lastWrittenVideoPts)
+                                    outPts = lastWrittenVideoPts + Math.Max(1L, defaultFrameDurationHns / 2);
+                                var frame = MediaFoundationFrameCodec.ExtractBgraFromSample(
+                                    sample, layout.BufH, layout.DefaultStride, layout.CropX, layout.CropY, layout.CropW, layout.CropH,
+                                    pixels, opaque: false);
+                                pixels = frame.Bgra;
+                                if (frame.Width != targetW || frame.Height != targetH)
+                                {
+                                    frame = FitLetterbox(frame, targetW, targetH, scaled);
+                                    scaled = frame.Bgra;
+                                }
+                                WriteVideoFrame(writer, videoStreamIndex, frame, outPts, sampleDuration);
+                            }
                             lastWrittenVideoPts = outPts;
                             frameCount++;
 
                             var localEnd = (outPts - timelineOffsetHns) + sampleDuration;
                             if (localEnd > maxVideoEndLocal)
                                 maxVideoEndLocal = localEnd;
+                            audio?.Drain(timelineOffsetHns + maxVideoEndLocal, false, cancellationToken);
 
                             if (onProgress is not null && totalExpectedHns > 0)
                             {
@@ -359,31 +435,14 @@ internal static class VideoConcatenator
                                 onProgress(pct);
                             }
                         }
-                        else if (isAudioSample && audioStreamIndex is { } audioIdx)
+                        else if (isAudioSample && audio != null)
                         {
-
-                            var localPts = Math.Max(0L, ts - segmentOrigin.Value);
-                            var audioCapHns = videoEof && maxVideoEndLocal > 0
-                                ? maxVideoEndLocal
-                                : Math.Max(maxVideoEndLocal, expectedDurationHns) + defaultFrameDurationHns;
-
-                            if (localPts < audioCapHns)
+                            var local = ts - segmentOrigin.Value;
+                            if (videoEof && local >= maxVideoEndLocal) audioEof = true;
+                            else
                             {
-                                var outPts = Math.Max(lastWrittenAudioEnd, timelineOffsetHns + localPts);
-                                if (outPts > lastWrittenAudioEnd + 208)
-                                    WriteAudioSilence(writer, audioIdx, lastWrittenAudioEnd, outPts - lastWrittenAudioEnd, cancellationToken);
-                                var dur = sample.GetSampleDuration(out var rawDur) == 0 && rawDur > 0
-                                    ? rawDur
-                                    : EstimateAudioDuration(sample);
-                                CheckHr(sample.SetSampleTime(outPts), "audio.SetSampleTime");
-                                if (dur > 0)
-                                    _ = sample.SetSampleDuration(dur);
-                                CheckHr(writer.WriteSample(audioIdx, sample), "writer.WriteSample(audio)");
-                                lastWrittenAudioEnd = outPts + Math.Max(1L, dur);
-                            }
-                            else if (videoEof && maxVideoEndLocal > 0 && localPts >= maxVideoEndLocal + 5_000_000)
-                            {
-                                audioEof = true;
+                                audio.Enqueue(timelineOffsetHns + local, PcmTimeline.Read(sample));
+                                audio.Drain(timelineOffsetHns + maxVideoEndLocal, false, cancellationToken);
                             }
                         }
                     }
@@ -422,6 +481,7 @@ internal static class VideoConcatenator
                 : expectedDurationHns;
 
             if (frameCount == 0) throw new IOException($"Nenhum quadro em {Path.GetFileName(inputPath)}.");
+            audio?.Drain(timelineOffsetHns + segmentDurationHns, true, cancellationToken);
             return segmentDurationHns;
         }
         finally
@@ -506,66 +566,7 @@ internal static class VideoConcatenator
         }
     }
 
-    private static void WriteAudioSilence(
-        IMFSinkWriter writer,
-        uint audioStreamIndex,
-        long startPtsHns,
-        long durationHns,
-        CancellationToken cancellationToken)
-    {
-        const long chunkDurationHns = 500_000; // 50 ms
-        var remaining = durationHns;
-        var cursor = startPtsHns;
-
-        while (remaining > 0)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var sliceHns = Math.Min(remaining, chunkDurationHns);
-            var sampleCount = (uint)Math.Max(1L, sliceHns * AudioSampleRate / 10_000_000L);
-            var byteCount = sampleCount * AudioBlockAlign;
-            var actualDurHns = (long)sampleCount * 10_000_000L / AudioSampleRate;
-
-            IMFMediaBuffer? buffer = null;
-            IMFSample? sample = null;
-            var locked = false;
-            try
-            {
-                CheckHr(MFCreateMemoryBuffer(byteCount, out buffer), "MFCreateMemoryBuffer(silence)");
-                CheckHr(buffer.Lock(out var ptr, out _, out _), "buffer.Lock(silence)");
-                locked = true;
-                var zeros = new byte[byteCount];
-                Marshal.Copy(zeros, 0, ptr, zeros.Length);
-                CheckHr(buffer.Unlock(), "buffer.Unlock(silence)");
-                locked = false;
-                CheckHr(buffer.SetCurrentLength(byteCount), "SetCurrentLength(silence)");
-
-                CheckHr(MFCreateSample(out sample), "MFCreateSample(silence)");
-                CheckHr(sample.AddBuffer(buffer), "AddBuffer(silence)");
-                CheckHr(sample.SetSampleTime(cursor), "SetSampleTime(silence)");
-                CheckHr(sample.SetSampleDuration(actualDurHns), "SetSampleDuration(silence)");
-                CheckHr(writer.WriteSample(audioStreamIndex, sample), "WriteSample(silence)");
-            }
-            finally
-            {
-                if (locked && buffer is not null)
-                    _ = buffer.Unlock();
-                ReleaseCom(sample);
-                ReleaseCom(buffer);
-            }
-
-            cursor += actualDurHns;
-            remaining -= Math.Max(1L, actualDurHns);
-        }
-    }
-
-    private static long EstimateAudioDuration(IMFSample sample)
-    {
-        if (sample.GetTotalLength(out var bytes) != 0 || bytes == 0)
-            return 0;
-        return (long)bytes * 10_000_000L / AudioPcmBytesPerSec;
-    }
-
-    internal static RawImage FitLetterbox(RawImage source, int targetW, int targetH)
+    internal static RawImage FitLetterbox(RawImage source, int targetW, int targetH, byte[]? reuse = null)
     {
         var scale = Math.Min((double)targetW / source.Width, (double)targetH / source.Height);
         var scaledW = Math.Clamp((int)Math.Round(source.Width * scale), 1, targetW);
@@ -573,9 +574,9 @@ internal static class VideoConcatenator
         var offsetX = (targetW - scaledW) / 2;
         var offsetY = (targetH - scaledH) / 2;
 
-        var dst = new byte[checked(targetW * targetH * 4)];
-        for (var i = 3; i < dst.Length; i += 4)
-            dst[i] = 0xFF;
+        var dst = reuse ?? new byte[checked(targetW * targetH * 4)];
+        if (reuse == null)
+            for (var i = 3; i < dst.Length; i += 4) dst[i] = 0xFF;
 
         var src = source.Bgra;
         var srcStride = source.Stride;

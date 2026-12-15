@@ -15,6 +15,8 @@ public partial class Editor
 
     private void UnloadMedia()
     {
+        EndPreview();
+        usingProxy = false;
         clock.Stop();
         activePlaybackSlice = null;
         expectedSeekSourcePos = null;
@@ -65,7 +67,9 @@ public partial class Editor
         playing = false;
 
         Player.Close();
-        Player.Source = new Uri(path, UriKind.Absolute);
+        var playbackFile = PlaybackPath(path);
+        usingProxy = playbackFile != path;
+        Player.Source = new Uri(playbackFile, UriKind.Absolute);
 
         if (!autoPlay)
         {
@@ -95,7 +99,7 @@ public partial class Editor
             ? Player.NaturalDuration.TimeSpan.TotalSeconds
             : 0;
 
-        if (naturalDuration > 0)
+        if (naturalDuration > 0 && !usingProxy)
         {
             var hadZero = false;
             if (FindClipByPath(loadedMediaPath) is { } matchingClip)
@@ -146,6 +150,15 @@ public partial class Editor
 
     private void MediaFailure(object sender, ExceptionRoutedEventArgs e)
     {
+        if (usingProxy && (loadingMediaPath ?? loadedMediaPath) is { } source)
+        {
+            usingProxy = false;
+            proxies.Remove(source);
+            ready = false;
+            LoadMediaForPath(source, pendingSourceSeek ?? expectedSeekSourcePos ?? 0, playing || pendingAutoPlay);
+            Status.Text = "Falha no proxy. Usando a origem.";
+            return;
+        }
         clock.Stop();
         playing = ready = false;
         pendingAutoPlay = false;
@@ -233,6 +246,7 @@ public partial class Editor
     {
         if (!ready) return;
         Player.IsMuted = !Player.IsMuted;
+        SamplePlayer.IsMuted = Player.IsMuted;
         MuteIcon.Text = Player.IsMuted ? MuteGlyph : VolumeGlyph;
     }
 
@@ -247,6 +261,7 @@ public partial class Editor
 
     private void TogglePlayback()
     {
+        if (previewPath != null) { EndPreview(); return; }
         if (sequence.TotalDuration <= 0) return;
         if (playing)
         {
@@ -276,6 +291,7 @@ public partial class Editor
 
     private void Pause()
     {
+        EndPreview();
         clock.Stop();
         activePlaybackSlice = null;
         pendingAutoPlay = false;
@@ -293,6 +309,7 @@ public partial class Editor
 
     private void SeekTimeline(double seconds, bool autoPlay)
     {
+        EndPreview();
         var total = sequence.TotalDuration;
         if (total <= 0)
         {
@@ -330,7 +347,7 @@ public partial class Editor
             {
                 activePlaybackSlice = null;
                 expectedSeekSourcePos = null;
-                if (ready) Player.Pause();
+                Pause();
                 Player.Visibility = Visibility.Hidden;
                 VideoTag.Visibility = Visibility.Visible;
                 VideoTagText.Text = "Espaço vazio";

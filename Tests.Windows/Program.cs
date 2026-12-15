@@ -62,7 +62,53 @@ internal static class Program
                 throw new InvalidOperationException("O comparador deve identificar a referência sem NR.");
             Snapshot(preview, "print-preview.png");
             preview.Close();
+            var project = Path.Combine(dir, "Projeto de edição.vnr");
+            if (!editor.WriteDocument(project)) throw new InvalidOperationException("Falha na gravação do projeto.");
+            editor.ClearButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            if (editor.Queue.Items.Count != 0) throw new InvalidOperationException("Limpar manteve clipes.");
+            editor.UndoButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            if (editor.Queue.Items.Count != 1 || editor.ExportButton.Content?.ToString() != "Exportar trechos (2)")
+                throw new InvalidOperationException("Desfazer não restaurou a biblioteca e os cortes.");
+            editor.ClearButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            editor.LoadProject(project);
+            if (editor.Queue.Items.Count != 1 || editor.ExportButton.Content?.ToString() != "Exportar trechos (2)")
+                throw new InvalidOperationException("O projeto não restaurou as duas faixas.");
+            var control = editor.LayerCards.Items.Cast<NrLayer>().Single();
+            var previous = control.Intensity;
+            control.Intensity = .45;
+            control.Intensity = .34;
+            editor.UndoButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            if (editor.LayerCards.Items.Cast<NrLayer>().Single().Intensity != previous)
+                throw new InvalidOperationException("O ajuste contínuo de NR deve ser desfeito em uma ação.");
+            var second = Path.Combine(dir, "Segunda mídia.mp4");
+            File.Copy(source, second);
+            editor.AddPaths([second], true, targetTrackIndex: 0);
+            editor.Queue.SelectedIndex = 0;
+            editor.RemoveButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            if (editor.Queue.Items.Count != 1) throw new InvalidOperationException("Não removeu a primeira mídia.");
+            editor.UndoButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            if (editor.Queue.Items.Count != 2 || editor.ExportButton.Content?.ToString() != "Exportar trechos (3)")
+                throw new InvalidOperationException("Desfazer remoção perdeu uma origem ou seus trechos.");
+
+            var recoveryDir = Path.Combine(dir, "Recovery");
+            var dispatcherFrame = new DispatcherFrame();
+            var timeout = DateTime.UtcNow.AddSeconds(10);
+            var check = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
+            check.Tick += (_, _) =>
+            {
+                if (DateTime.UtcNow >= timeout || Directory.Exists(recoveryDir) && Directory.GetFiles(recoveryDir, "*.vnr").Length > 0)
+                    dispatcherFrame.Continue = false;
+            };
+            check.Start();
+            Dispatcher.PushFrame(dispatcherFrame);
+            check.Stop();
+            var recovery = Directory.GetFiles(recoveryDir, "*.vnr").Single();
+            var recovered = ProjectStore.Read(recovery, _ => null);
+            if (recovered.Library.Length != 2 || recovered.Cuts.Length != 3)
+                throw new InvalidOperationException("Recuperação automática desatualizada.");
             editor.Close();
+            if (File.Exists(recovery)) throw new InvalidOperationException("Sobrou recuperação após fechar normalmente.");
+            Console.WriteLine("Projeto, desfazer e recuperação automática verificados.");
         }
         finally
         {

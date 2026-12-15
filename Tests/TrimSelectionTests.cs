@@ -368,7 +368,14 @@ try
         VideoFixture.EncodeStillVideo(blueImg, seg2Mp4, frameCount: 15, fps: 30);
 
         var lastConcatProgress = 0;
-        VideoConcatenator.Concatenate([seg1Mp4, seg2Mp4], mergedMp4, preferHevc: false, p => lastConcatProgress = p, CancellationToken.None);
+        System.Diagnostics.Trace.Listeners.Add(new System.Diagnostics.ConsoleTraceListener());
+        var mode = VideoConcatenator.Concatenate([seg1Mp4, seg2Mp4], mergedMp4, preferHevc: false, p => lastConcatProgress = p, CancellationToken.None);
+        AssertTrue(mode != VideoConcatenator.Mode.Copy, "Mixed resolutions require conversion");
+        var passthrough = Path.Combine(tempDir, "copy.mp4");
+        var copied = VideoConcatenator.Concatenate([seg1Mp4, seg1Mp4], passthrough, false, null, CancellationToken.None);
+        AssertEqual(VideoConcatenator.Mode.Copy, copied, "Compatible H.264 cuts skip recompression");
+        AssertEqual(30, MediaFoundationFrameCodec.ReadFrameTimes(passthrough, CancellationToken.None).Count,
+            "Passthrough retains every frame");
         AssertEqual(10000, lastConcatProgress, "VideoConcatenator reaches 100%");
         AssertTrue(File.Exists(mergedMp4) && new FileInfo(mergedMp4).Length > 0, "VideoConcatenator creates non-empty output");
 
@@ -394,7 +401,8 @@ try
         var singleFrame = Path.Combine(tempDir, "one-frame.mp4");
         VideoFixture.EncodeStillVideo(redImg, singleFrame, frameCount: 1, fps: 60);
         var cutOutput = Path.Combine(tempDir, "one-frame-cut.mp4");
-        VideoConcatenator.Concatenate([singleFrame, seg2Mp4], cutOutput, false, null, CancellationToken.None);
+        var mixedMode = VideoConcatenator.Concatenate([singleFrame, seg2Mp4], cutOutput, false, null, CancellationToken.None);
+        AssertTrue(mixedMode != VideoConcatenator.Mode.Copy, "Mixed frame rates need conversion");
         AssertPixelNear(MediaFoundationFrameCodec.DecodeFrame(cutOutput, 0), 80, 60, 0, 0, 230, "First visible 60 fps frame retained");
         AssertPixelNear(MediaFoundationFrameCodec.DecodeFrame(cutOutput, 0.04), 80, 60, 230, 0, 0, "Next clip follows the short slice");
         var timestampIndex = MediaFoundationFrameCodec.ReadFrameTimes(seg2Mp4, CancellationToken.None);
@@ -554,6 +562,26 @@ try
         var mergedMixedMp4 = Path.Combine(tempDir, "merged-mixed-av.mp4");
         EncodeAudioVideoMp4(greenImg, segAvMp4, frameCount: 15, fps: 30);
         VideoConcatenator.Concatenate([seg1Mp4, segAvMp4], mergedMixedMp4, preferHevc: false, null, CancellationToken.None);
+        var peaks = AudioPeaks.Read(segAvMp4, CancellationToken.None);
+        AssertTrue(peaks.Length >= 20 && peaks.Take(4).Max() < 15 && peaks.Max() > 60, "Waveform reflects quiet intro and tone");
+        var proxyFile = Path.Combine(tempDir, "proxy.mp4");
+        VideoConcatenator.MakeProxy(segAvMp4, proxyFile, _ => { }, CancellationToken.None);
+        AssertTrue(MediaFoundationFrameCodec.TryProbe(proxyFile) is { HasAudio: true }, "Proxy retains audio");
+        var repeated = Path.Combine(tempDir, "many-cuts.mp4");
+        var thirty = Enumerable.Range(0, 30).Select(i => i % 2 == 0 ? seg1Mp4 : segAvMp4).ToArray();
+        VideoConcatenator.Concatenate(thirty, repeated, false, null, CancellationToken.None);
+        var offsets = new List<double>();
+        foreach (var mark in new[] { 0, 7, 14 })
+        {
+            var heard = AudioFixture.FindToneOnset(repeated, mark + .25);
+            offsets.Add(heard - (mark + .65));
+            Console.WriteLine($"A/V marker {mark + .65:F2}s, tone {heard:F5}s");
+            AssertNear(mark + .65, heard, $"Audio marker after {mark} seconds", .070);
+            AssertPixelNear(MediaFoundationFrameCodec.DecodeFrame(repeated, mark + .65), 80, 60, 0, 220, 0,
+                "Tone is on the intended green clip");
+        }
+        AssertTrue(offsets.Max() - offsets.Min() < .022, "Accumulated drift stays under one AAC block");
+        AssertNear(15, MediaFoundationFrameCodec.TryGetDuration(repeated) ?? 0, "Thirty half-second cuts", .09);
         var mixedProbe = MediaFoundationFrameCodec.TryProbe(mergedMixedMp4);
         var onset = AudioFixture.FindToneOnset(mergedMixedMp4);
         AssertNear(0.65, onset, "Tone begins 150 ms after silent half-second clip", .065);
@@ -562,6 +590,105 @@ try
         AssertPixelNear(MediaFoundationFrameCodec.DecodeFrame(mergedMixedMp4, 0.05), 80, 60, 0, 0, 230, "VideoConcatenator mixed A/V first half red");
         AssertPixelNear(MediaFoundationFrameCodec.DecodeFrame(mergedMixedMp4, 0.75), 80, 60, 0, 220, 0, "VideoConcatenator mixed A/V second half green");
     }
+
+    long pcmFrames = 0;
+    for (var part = 0; part < 30; part++)
+    {
+        long offset = part * 5000000L;
+        var pcm = new PcmTimeline(offset, (start, bytes, from, count) =>
+        {
+            AssertEqual(pcmFrames, start, "No overlapping PCM");
+            pcmFrames += count;
+        });
+        for (int frame = 0; frame < 24000; frame += 1024)
+            pcm.Enqueue(offset + PcmTimeline.ToTime(frame), new byte[4096]);
+        pcm.Drain(offset + 5000000L, true, CancellationToken.None);
+        AssertEqual((part + 1) * 24000L, pcmFrames, "Final audio block clipped at cut");
+    }
+    var snapTest = new TimelineSequence();
+    snapTest.AddClipAt("reference", 5, 10, 1);
+    var moving = snapTest.AddClipAt("moving", 3, 2, 0)!;
+    AssertNear(10, snapTest.SnapMove(10.03, 3, .08, null, moving.Id).Start, "Left edge only");
+    AssertNear(7, snapTest.SnapMove(6.97, 3, .08, null, moving.Id).Start, "Right edge only");
+    AssertNear(7, snapTest.SnapMove(6.97, 3, .08, 7.02, moving.Id).Start, "Closest valid edge");
+    AssertTrue(snapTest.SnapMove(8, 3, .08, null, moving.Id).Guide == null, "No eligible edge");
+    _ = snapTest.ResolveComposition();
+    var builds = snapTest.CompositionBuilds;
+    for (int i = 0; i < 500; ++i) _ = snapTest.LocateCompositionAt(i / 50d);
+    AssertEqual(builds, snapTest.CompositionBuilds, "Playback reuses composition");
+    snapTest.Tracks[1].Visible = false;
+    AssertTrue(snapTest.LocateCompositionAt(11) == null, "Visibility invalidates composition");
+
+    var blocked = snapTest.SnapMove(10.03, 3, .08, null, moving.Id);
+    snapTest.MoveSegmentTo(moving.Id, blocked.Start, 1);
+    AssertTrue(moving.TimelineEnd <= 10 || moving.TimelineStart >= 15, "Snapping cannot override same-track collisions");
+
+    var dense = new TimelineSequence();
+    for (int i = 0; i < 500; i++) dense.AppendClip("sample", 1);
+    AssertNear(500, dense.ActiveDuration, "Initial active length");
+    var denseBuilds = dense.CompositionBuilds;
+    for (int i = 0; i < 1800; ++i)
+        AssertTrue(dense.LocateCompositionAt(i / 60d) != null, "Thirty seconds of timeline positions");
+    AssertEqual(denseBuilds, dense.CompositionBuilds, "No recomposition across 1800 positions on 500 clips");
+    dense.Segments[0].Enabled = false;
+    AssertNear(499, dense.ActiveDuration, "Direct edit invalidates composition");
+    dense.Segments[^1].SourceEnd = .25;
+    AssertNear(499.25, dense.TotalDuration, "Trim invalidates cached timeline length");
+    dense.RemoveBySourcePath("sample");
+    AssertNear(0, dense.ActiveDuration, "Removing a source invalidates composition");
+
+    var movie = Path.Combine(tempDir, "source.mp4");
+    File.WriteAllText(movie, "");
+    var library = new List<ClipItem> { new(movie) { Duration = 7 } };
+    var projectSeq = new TimelineSequence();
+    var firstCut = projectSeq.AppendClip(movie, 7)!;
+    var localCut = projectSeq.SplitSegmentAt(firstCut.Id, 3)!.Value.Right;
+    var profile = new SegmentNrProfile(true, [new SavedLayer(true, 1, .5, .7, .3)]);
+    AssertEqual(1, ExportQuality.Plan(projectSeq.SnapshotComposition(), profile).Count, "Redundant cuts coalesce");
+    var twenty = new TimelineSequence();
+    var piece = twenty.AppendClip(movie, 20)!;
+    for (int second = 1; second < 20; ++second)
+        piece = twenty.SplitSegmentAt(piece.Id, second)!.Value.Right;
+    var planned = ExportQuality.Plan(twenty.SnapshotComposition(), profile);
+    AssertEqual(1, planned.Count, "Twenty consecutive cuts require one export");
+    AssertNear(20, planned[0].Duration, "Combining cuts preserves the complete input");
+    localCut.UseCustomNr = true;
+    localCut.CustomNr = new(false, []);
+    AssertEqual(2, ExportQuality.Plan(projectSeq.SnapshotComposition(), profile).Count, "Distinct NR profiles stay separate");
+    projectSeq.Tracks[1].Visible = false;
+    var projectPath = Path.Combine(tempDir, "montagem.vnr");
+    ProjectStore.Save(projectPath, ProjectDocument.Capture(library, projectSeq, profile, "original", true, 2, 24));
+    var reopened = ProjectStore.Read(projectPath, _ => null);
+    AssertEqual(movie, reopened.Library[0].Path, "Relative media path");
+    AssertTrue(reopened.Snapshot().Segments[1].CustomNr is { NrEnabled: false } && !reopened.Tracks[1].Visible,
+        "Project preserves local NR and visibility");
+    var relocated = Path.Combine(tempDir, "moved.mp4");
+    File.Move(movie, relocated);
+    try
+    {
+        var missingCancelled = false;
+        try { ProjectStore.Read(projectPath, _ => null); }
+        catch (OperationCanceledException) { missingCancelled = true; }
+        AssertTrue(missingCancelled, "Missing media can be cancelled");
+        AssertEqual(relocated, ProjectStore.Read(projectPath, _ => relocated).Snapshot().Segments[1].SourcePath,
+            "Relink all cuts using the moved file");
+        var badVersion = false;
+        try { ProjectStore.Save(projectPath, reopened with { Version = 99 }); }
+        catch (InvalidDataException) { badVersion = true; }
+        AssertTrue(badVersion && ProjectStore.Read(projectPath, _ => relocated).Version == 1,
+            "Reject an unknown project version without overwriting the valid file");
+    }
+    finally { File.Move(relocated, movie); }
+    var libraryHistory = new TimelineHistory(library);
+    libraryHistory.PushUndo(projectSeq, firstCut.Id);
+    library.Clear();
+    projectSeq.TryClear();
+    AssertTrue(libraryHistory.TryUndo(projectSeq, null, out _) && library.Count == 1 && projectSeq.Count == 2, "Undo clear");
+    AssertTrue(libraryHistory.TryRedo(projectSeq, null, out _) && library.Count == 0 && projectSeq.Count == 0, "Redo clear");
+    AssertEqual(1, GraphicsAdapter.Recommend(["NVIDIA GeForce RTX 4070"], ["NVIDIA"]), "RTX 40 model");
+    AssertEqual(0, GraphicsAdapter.Recommend(["NVIDIA GeForce RTX 5060 Ti"], ["NVIDIA"]), "RTX 50 model");
+    AssertEqual(3, GraphicsAdapter.Recommend(["AMD Radeon RX 7900"], ["AMD"]), "Radeon model");
+    AssertEqual("24", VideoExporter.BuildArguments(request with { BitrateMbps = 24 }, "test.mp4")[1], "Bitrate option");
 
     // --- Multi-Track TimelineSequence & TimelineHistory ---
     var seq = new TimelineSequence();
