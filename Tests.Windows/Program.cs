@@ -27,11 +27,34 @@ internal static class Program
         var dir = Directory.CreateTempSubdirectory("VideoNR-WPF-").FullName;
         try
         {
-            var chart = TestChart(640, 360);
-            var source = Path.Combine(dir, "Barras de cor.mp4");
-            VideoFixture.EncodeStillVideo(chart, source, 60, 30);
+            // Use the local start-screen artwork to exercise video decoding and thumbnails offline.
+            var art = new BitmapImage();
+            art.BeginInit();
+            art.UriSource = new Uri("pack://application:,,,/VideoNR;component/Assets/Summit.jpg");
+            art.DecodePixelWidth = 960;
+            art.DecodePixelHeight = 540;
+            art.EndInit();
+            var chart = WpfImageBridge.FromBitmapSource(art);
+            var source = Path.Combine(dir, "Alpes.mp4");
+            VideoFixture.EncodeStillVideo(chart, source, 120, 30);
             var editor = new Editor(Path.Combine(dir, "settings.json")) { WindowState = WindowState.Normal };
+            // Use an unscaled viewport so desktop size does not constrain the tested layout.
+            var root = editor.RootGrid;
+            // Keep (0, 0) at the top left even when the test window is larger than the compact view.
+            root.HorizontalAlignment = HorizontalAlignment.Left;
+            root.VerticalAlignment = VerticalAlignment.Top;
+            editor.Content = null;
+            editor.Content = new ScrollViewer
+            {
+                Content = root, HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Hidden
+            };
+            root.Width = 1440;
+            root.Height = 900;
             editor.Show();
+            Snapshot(editor, "editor-empty.png");
+            if (!editor.StartScreen.IsVisible || !editor.StartImportButton.IsEnabled)
+                throw new InvalidOperationException("A abertura deve permitir importar vídeos.");
             editor.AddPaths([source], true, targetTrackIndex: 0);
             editor.AddPaths([source], true, targetTrackIndex: 1, dropTimelineSeconds: 1);
             editor.EditedExportRadio.IsChecked = true;
@@ -47,6 +70,43 @@ internal static class Program
             layer.Expanded = true;
             editor.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
             if (chevron.Text != "▾") throw new InvalidOperationException("A seta deve acompanhar a camada expandida.");
+            var settled = new DispatcherFrame();
+            var waitUntil = DateTime.UtcNow.AddSeconds(6);
+            var poll = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
+            poll.Tick += (_, _) =>
+            {
+                if (editor.VideoPlaceholder.Visibility == Visibility.Collapsed || DateTime.UtcNow >= waitUntil)
+                    settled.Continue = false;
+            };
+            poll.Start();
+            Dispatcher.PushFrame(settled);
+            poll.Stop();
+            if (editor.StartScreen.IsVisible || !editor.Workspace.IsVisible || !editor.AdjustmentsPane.IsVisible
+                || editor.QueuePane.IsVisible || editor.ExportPane.IsVisible)
+                throw new InvalidOperationException("A edição deve abrir com ajustes e sem painéis extras.");
+            Snapshot(editor, "editor-workspace.png");
+            editor.ExportOptionsButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Snapshot(editor, "editor-export.png");
+            if (editor.AdjustmentsPane.IsVisible || !editor.ExportButton.IsVisible || !editor.ExportPane.IsVisible)
+                throw new InvalidOperationException("A exportação deve substituir os ajustes.");
+            editor.CloseExportButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            editor.InspectorToggleButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            editor.UpdateLayout();
+            if (editor.InspectorColumn.ActualWidth > 0)
+                throw new InvalidOperationException("O monitor deve ocupar o espaço do inspetor fechado.");
+            editor.InspectorToggleButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            root.Width = 1040;
+            root.Height = 680;
+            editor.QueueToggleButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Snapshot(editor, "editor-compact.png");
+            if (!editor.QueuePane.IsVisible || editor.TimelineDeck.ActualWidth < root.ActualWidth - 1)
+                throw new InvalidOperationException("A biblioteca não deve encurtar a montagem.");
+            var sampleLeft = editor.SampleButton.TranslatePoint(new Point(0, 0), editor.MonitorPane).X;
+            var stepRight = editor.StepForwardFrameButton.TranslatePoint(new Point(editor.StepForwardFrameButton.ActualWidth, 0), editor.MonitorPane).X;
+            if (sampleLeft < stepRight || editor.TimeLabel.ActualWidth < editor.TimeLabel.DesiredSize.Width)
+                throw new InvalidOperationException("Os comandos e o tempo devem caber na janela compacta.");
+            root.Width = 1440;
+            root.Height = 900;
             layer.Expanded = false;
             layer.Enabled = false;
             if (editor.PresetsGrid.IsEnabled || editor.SavePresetButton.IsEnabled)
@@ -56,7 +116,7 @@ internal static class Program
             Snapshot(editor, "editor-timeline.png", editor.TimelineDeck);
 
             var preview = new PrintPreviewWindow(new PrintResult(chart, chart, false),
-                "Padrão de teste", 1, "barras", dir) { Owner = editor };
+                "Quadro de teste", 1, "alpes", dir) { Owner = editor };
             preview.Show();
             if (preview.CompareRadio.IsChecked != true || preview.OriginalRadio.Content?.ToString() != "Sem NR")
                 throw new InvalidOperationException("O comparador deve identificar a referência sem NR.");
@@ -109,6 +169,7 @@ internal static class Program
             editor.Close();
             if (File.Exists(recovery)) throw new InvalidOperationException("Sobrou recuperação após fechar normalmente.");
             Console.WriteLine("Projeto, desfazer e recuperação automática verificados.");
+            UpdateChecks.Run(dir, Snapshot);
         }
         finally
         {
@@ -159,7 +220,7 @@ internal static class Program
     {
         window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
         window.UpdateLayout();
-        var visual = (FrameworkElement)window.Content;
+        var visual = window is Editor editor ? editor.RootGrid : (FrameworkElement)window.Content;
         var bitmap = new RenderTargetBitmap((int)Math.Ceiling(visual.ActualWidth),
             (int)Math.Ceiling(visual.ActualHeight), 96, 96, PixelFormats.Pbgra32);
         bitmap.Render(visual);

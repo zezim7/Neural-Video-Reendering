@@ -38,7 +38,7 @@
 
         <!-- Floating capture toolbar -->
         <Canvas IsHitTestVisible="True">
-            <Border x:Name="ToolbarBorder" Background="#EE1B1B1B" BorderBrush="{StaticResource BorderControl}"
+            <Border x:Name="ToolbarBorder" Background="{StaticResource OverlayBg}" BorderBrush="{StaticResource BorderControl}"
                     BorderThickness="1" CornerRadius="4" Padding="10,6" Cursor="Arrow">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE7A8;" FontSize="12"

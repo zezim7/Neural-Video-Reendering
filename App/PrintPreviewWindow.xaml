@@ -13,22 +13,22 @@
         PreviewKeyUp="PreviewKeyUpHandler"
         Deactivated="WindowDeactivated">
     <WindowChrome.WindowChrome>
-        <WindowChrome CaptionHeight="42"
+        <WindowChrome CaptionHeight="50"
                       ResizeBorderThickness="6"
                       GlassFrameThickness="0,0,0,1"
                       CornerRadius="8"
                       UseAeroCaptionButtons="False"/>
     </WindowChrome.WindowChrome>
 
-    <Grid x:Name="RootGrid">
+    <Grid x:Name="RootGrid" Background="{StaticResource WindowBg}" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
         <Grid.RowDefinitions>
-            <RowDefinition Height="42"/>
+            <RowDefinition Height="50"/>
             <RowDefinition Height="*"/>
-            <RowDefinition Height="54"/>
+            <RowDefinition Height="60"/>
         </Grid.RowDefinitions>
 
         <!-- Integrated Header Bar -->
-        <Border Grid.Row="0" Background="{StaticResource ChromeBg}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,0,0,1">
+        <Border Grid.Row="0" Background="{StaticResource TitleSurface}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,0,0,1">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
@@ -37,6 +37,12 @@
                 </Grid.ColumnDefinitions>
 
                 <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                    <Grid Width="22" Height="22" VerticalAlignment="Center">
+                        <Rectangle Stroke="{StaticResource Accent}" Width="18" Height="16" RadiusX="2" RadiusY="2"/>
+                        <Rectangle Fill="{StaticResource Accent}" Width="7" Height="13" Margin="9,0,0,0"/>
+                        <Rectangle Fill="{StaticResource Accent}" Width="1" Height="22"/>
+                    </Grid>
+                    <TextBlock Text="Inspeção" Style="{StaticResource PanelTitle}" Margin="7,0,16,0"/>
                     <Border Background="{StaticResource RecessedBg}" BorderBrush="{StaticResource BorderSubtle}"
                             BorderThickness="1" CornerRadius="4" Padding="2" WindowChrome.IsHitTestVisibleInChrome="True">
                         <StackPanel Orientation="Horizontal">
@@ -69,14 +75,14 @@
                            Style="{StaticResource SecondaryText}" FontSize="11.5" TextTrimming="CharacterEllipsis"
                            Margin="14,0" IsHitTestVisible="False"/>
 
-                <Button Grid.Column="2" Style="{StaticResource CloseCaptionButton}" Height="42" Click="CloseClick" ToolTip="Fechar (Esc)">
+                <Button Grid.Column="2" Style="{StaticResource CloseCaptionButton}" Height="50" Click="CloseClick" ToolTip="Fechar (Esc)">
                     <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE8BB;" FontSize="10"/>
                 </Button>
             </Grid>
         </Border>
 
         <!-- Comparison Viewport -->
-        <Border Grid.Row="1" Background="{StaticResource ViewportBg}" Margin="10" CornerRadius="4"
+        <Border Grid.Row="1" Background="{StaticResource ViewportBg}" Margin="0" CornerRadius="0"
                 BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1" ClipToBounds="True">
             <Grid>
                 <ScrollViewer x:Name="StageScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled"
@@ -95,9 +101,10 @@
 
                             <Canvas x:Name="DividerOverlay" IsHitTestVisible="False">
                                 <Border x:Name="SplitLine" Width="1.5" Background="{StaticResource Accent}"/>
-                                <Border x:Name="SplitKnob" Width="26" Height="26" CornerRadius="13"
-                                        Background="{StaticResource Accent}" BorderBrush="#121212" BorderThickness="1.5">
-                                    <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE8AB;" FontSize="11" Foreground="#121212"/>
+                                <Border x:Name="SplitKnob" Width="32" Height="32" CornerRadius="16"
+                                        Background="{StaticResource Accent}" BorderBrush="{StaticResource PrimaryText}" BorderThickness="1.5">
+                                    <Path Stroke="{StaticResource PrimaryText}" StrokeThickness="1.6" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          StrokeLineJoin="Round" Data="M4,0 L0,4 L4,8 M10,0 L14,4 L10,8"/>
                                 </Border>
                             </Canvas>
                         </Grid>
@@ -105,15 +112,15 @@
                 </ScrollViewer>
 
                 <Border x:Name="OriginalPill" Background="{StaticResource OverlayBg}" BorderBrush="{StaticResource BorderControl}" BorderThickness="1"
-                        CornerRadius="3" Padding="8,3" Margin="12" HorizontalAlignment="Left" VerticalAlignment="Top"
+                        CornerRadius="4" Padding="11,5" Margin="16" HorizontalAlignment="Left" VerticalAlignment="Top"
                         IsHitTestVisible="False">
-                    <TextBlock Text="Sem NR" FontSize="11" FontWeight="SemiBold"/>
+                    <TextBlock Text="Sem NR" FontSize="12" FontWeight="SemiBold"/>
                 </Border>
 
                 <Border x:Name="NrPill" Background="{StaticResource AccentSubtle}" BorderBrush="{StaticResource Accent}" BorderThickness="1"
-                        CornerRadius="3" Padding="8,3" Margin="12" HorizontalAlignment="Right" VerticalAlignment="Top"
+                        CornerRadius="4" Padding="11,5" Margin="16" HorizontalAlignment="Right" VerticalAlignment="Top"
                         IsHitTestVisible="False">
-                    <TextBlock Text="NR" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource AccentHover}"/>
+                    <TextBlock Text="Com NR" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AccentHover}"/>
                 </Border>
             </Grid>
         </Border>
@@ -122,23 +129,23 @@
         <Border Grid.Row="2" Background="{StaticResource ChromeBg}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,1,0,0" Padding="14,0">
             <DockPanel LastChildFill="True">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource ToolButton}" Margin="0,0,8,0" Content="Fechar" Click="CloseClick" Padding="12,6" ToolTip="Fechar janela (Esc)"/>
                     <Button Click="CopyClick" Margin="0,0,8,0" Padding="12,6" ToolTip="Copiar imagem para a área de transferência (Ctrl+C)">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE8C8;" FontSize="12" Margin="0,0,6,0"/>
                             <TextBlock Text="Copiar"/>
                         </StackPanel>
                     </Button>
-                    <Button Style="{StaticResource PrimaryButton}" Click="SavePngClick" Margin="0,0,8,0" Padding="13,6" ToolTip="Salvar imagem sem perdas em PNG (Ctrl+S)">
+                    <Button Content="Salvar JPG" Click="SaveJpgClick" Margin="0,0,8,0" Padding="12,6" ToolTip="Salvar imagem em JPEG"/>
+                    <Button Style="{StaticResource PrimaryButton}" Click="SavePngClick" Margin="0" Padding="13,6" ToolTip="Salvar imagem sem perdas em PNG (Ctrl+S)">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE74E;" FontSize="12" Margin="0,0,6,0"/>
                             <TextBlock Text="Salvar PNG"/>
                         </StackPanel>
                     </Button>
-                    <Button Content="Salvar JPG" Click="SaveJpgClick" Margin="0,0,8,0" Padding="12,6" ToolTip="Salvar imagem em JPEG"/>
-                    <Button Content="Fechar" Click="CloseClick" Padding="12,6" ToolTip="Fechar janela (Esc)"/>
                 </StackPanel>
 
-                <TextBlock x:Name="PreviewStatus" Text="Arraste a linha âmbar para comparar antes e depois."
+                <TextBlock x:Name="PreviewStatus" Text="Arraste a divisória para comparar antes e depois."
                            Style="{StaticResource SecondaryText}" FontSize="12" VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis" Margin="0,0,16,0"/>
             </DockPanel>

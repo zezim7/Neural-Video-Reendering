@@ -10,8 +10,8 @@ namespace VideoNR;
 
 public partial class Editor
 {
-    private const double TrackHeight = 48.0;
-    private const double TrackPaddingY = 4.0;
+    private const double TrackHeight = 56.0;
+    private const double TrackPaddingY = 3.0;
     private const double TimelineLeftPadding = 12.0;
     private const double TimelineRightTailSeconds = 8.0;
     private const double MinPixelsPerSecond = 0.15;
@@ -24,15 +24,14 @@ public partial class Editor
         0.25, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1200, 1800, 3600
     ];
 
-    // Restrained darkroom segment top-strip accents to distinguish different source videos
     private static readonly Color[] SourceAccentPalette =
     [
-        Color.FromRgb(0xE0, 0x9A, 0x24), // Optical amber
-        Color.FromRgb(0x6C, 0x8E, 0x9E), // Cool slate
-        Color.FromRgb(0x7A, 0x99, 0x72), // Sage darkroom
-        Color.FromRgb(0xB8, 0x7D, 0x62), // Warm copper
-        Color.FromRgb(0x8A, 0x82, 0x9E), // Muted lavender-gray
-        Color.FromRgb(0x9A, 0x92, 0x6E), // Brass olive
+        Color.FromRgb(0x78, 0xAC, 0xEE),
+        Color.FromRgb(0xBA, 0xA6, 0xF1),
+        Color.FromRgb(0x65, 0xC6, 0xB7),
+        Color.FromRgb(0xE4, 0xA1, 0x74),
+        Color.FromRgb(0xD4, 0x93, 0xB6),
+        Color.FromRgb(0xBC, 0xC9, 0x83)
     ];
 
     private enum TrackDragMode { None, Pan, Scrub, TrimLeft, TrimRight, MoveSegment }
@@ -508,7 +507,7 @@ public partial class Editor
         var monoFont = (FontFamily)FindResource("MonoFont");
         var iconFont = (FontFamily)FindResource("IconFont");
         var iconButtonStyle = (Style)FindResource("IconButton");
-        var activeRowBg = new SolidColorBrush(Color.FromRgb(0x22, 0x20, 0x1B));
+        var activeRowBg = (Brush)FindResource("AccentSubtle");
 
         for (var i = sequence.TrackCount - 1; i >= 0; i--)
         {
@@ -553,14 +552,14 @@ public partial class Editor
             var visBtn = new Button
             {
                 Style = iconButtonStyle,
-                Padding = new Thickness(4, 3, 4, 3),
+                Padding = new Thickness(6, 5, 6, 5),
                 Margin = new Thickness(0, 0, 1, 0),
                 IsEnabled = !busy,
                 ToolTip = track.Visible ? $"Ocultar {track.Name}" : $"Mostrar {track.Name}",
                 Content = new TextBlock
                 {
                     FontFamily = iconFont,
-                    FontSize = 11,
+                    FontSize = 13,
                     Text = track.Visible ? EyeGlyph : EyeOffGlyph,
                     Foreground = track.Visible ? textSecondary : textMuted
                 }
@@ -579,13 +578,13 @@ public partial class Editor
             var lockBtn = new Button
             {
                 Style = iconButtonStyle,
-                Padding = new Thickness(4, 3, 4, 3),
+                Padding = new Thickness(6, 5, 6, 5),
                 IsEnabled = !busy,
                 ToolTip = track.Locked ? $"Desbloquear {track.Name}" : $"Bloquear edições em {track.Name}",
                 Content = new TextBlock
                 {
                     FontFamily = iconFont,
-                    FontSize = 10.5,
+                    FontSize = 12,
                     Text = track.Locked ? "\uE72E" : "\uE785",
                     Foreground = track.Locked ? accentBrush : textMuted
                 }
@@ -637,15 +636,16 @@ public partial class Editor
         TimelineContentHost.Height = contentH;
         TimelineTrack.Width = contentW;
         TimelineTrack.Height = contentH;
-        RulerCanvas.Width = contentW;
+        RulerCanvas.Width = RulerTicksLayer.Width = contentW;
+        RulerTicksLayer.Height = RulerCanvas.Height;
 
         TrackLanesLayer.Children.Clear();
         SegmentsLayer.Children.Clear();
         stickyClipEntries.Clear();
 
         var borderSubtle = (Brush)FindResource("BorderSubtle");
-        var laneActiveBg = new SolidColorBrush(Color.FromArgb(0x28, 0xE0, 0x9A, 0x24));
-        var laneHiddenBg = new SolidColorBrush(Color.FromArgb(0x40, 0x06, 0x06, 0x06));
+        var laneActiveBg = (Brush)FindResource("TrackFocus");
+        var laneHiddenBg = (Brush)FindResource("TrackInactive");
 
         for (var i = 0; i < sequence.TrackCount; i++)
         {
@@ -683,9 +683,9 @@ public partial class Editor
         Playhead.Visibility = Visibility.Visible;
         RulerPlayheadCap.Visibility = Visibility.Visible;
 
-        var surfaceBrush = (Brush)FindResource("SurfaceBg");
-        var selectedBg = new SolidColorBrush(Color.FromRgb(0x28, 0x25, 0x1F));
-        var borderDefault = (Brush)FindResource("BorderControl");
+        var posters = new Dictionary<string, ImageSource>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in clips)
+            if (item.Thumbnail is ImageSource image) posters.TryAdd(item.Path, image);
         var accentBrush = (Brush)FindResource("Accent");
         var textPrimary = (Brush)FindResource("TextPrimary");
         var textSecondary = (Brush)FindResource("TextSecondary");
@@ -711,9 +711,9 @@ public partial class Editor
                 Width = blockWidth,
                 Height = cardHeight,
                 CornerRadius = new CornerRadius(3.5),
-                Background = isSelected ? selectedBg : surfaceBrush,
-                BorderBrush = isSelected ? accentBrush : borderDefault,
-                BorderThickness = new Thickness(isSelected ? 1.5 : 1),
+                Background = new SolidColorBrush(Color.FromArgb(isSelected ? (byte)104 : (byte)72, color.R, color.G, color.B)),
+                BorderBrush = isSelected ? accentBrush : stripeBrush,
+                BorderThickness = new Thickness(isSelected ? 2 : 1),
                 Opacity = isVisuallyActive ? (track.Locked ? 0.8 : 1.0) : 0.35,
                 ClipToBounds = true,
                 ToolTip = $"{track.Name} · {seg.SourceName}\n"
@@ -726,10 +726,10 @@ public partial class Editor
             };
 
             var cardGrid = new Grid();
-            cardGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(3) });
+            cardGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1) });
             cardGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
-            var colorBar = new Border { Background = stripeBrush };
+            var colorBar = new Border { Background = isSelected ? accentBrush : stripeBrush };
             Grid.SetRow(colorBar, 0);
             cardGrid.Children.Add(colorBar);
             DrawWaveform(cardGrid, seg, blockWidth, stripeBrush);
@@ -747,7 +747,7 @@ public partial class Editor
                 {
                     var badge = new Border
                     {
-                        Background = new SolidColorBrush(Color.FromArgb(0x30, 0xE0, 0x9A, 0x24)),
+                        Background = (Brush)FindResource("BadgeFill"),
                         BorderBrush = accentBrush,
                         BorderThickness = new Thickness(0.8),
                         CornerRadius = new CornerRadius(2),
@@ -766,11 +766,21 @@ public partial class Editor
                     contentDock.Children.Add(badge);
                 }
 
+                if (blockWidth >= 192 && posters.TryGetValue(seg.SourcePath, out var preview))
+                {
+                    var poster = new Image
+                    {
+                        Source = preview, Width = 65, Height = 36,
+                        Stretch = Stretch.UniformToFill, Margin = new Thickness(0, 0, 8, 0)
+                    };
+                    DockPanel.SetDock(poster, Dock.Left);
+                    contentDock.Children.Add(poster);
+                }
                 var labels = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
                 labels.Children.Add(new TextBlock
                 {
                     Text = seg.SourceName,
-                    FontSize = 11,
+                    FontSize = 12,
                     FontWeight = isSelected ? FontWeights.SemiBold : FontWeights.Normal,
                     Foreground = textPrimary,
                     TextTrimming = TextTrimming.CharacterEllipsis
@@ -800,7 +810,7 @@ public partial class Editor
             // Visible trim edge grips
             if (!busy && !track.Locked && blockWidth >= 20)
             {
-                var gripOpacity = isSelected ? 0.95 : 0.35;
+                var gripOpacity = isSelected ? 0.95 : 0.2;
                 var leftGrip = CreateEdgeGrip(HorizontalAlignment.Left, isSelected ? accentBrush : textSecondary, gripOpacity);
                 var rightGrip = CreateEdgeGrip(HorizontalAlignment.Right, isSelected ? accentBrush : textSecondary, gripOpacity);
                 Grid.SetRowSpan(leftGrip, 2);
@@ -856,11 +866,18 @@ public partial class Editor
             Width = 1,
             Height = 12,
             CornerRadius = new CornerRadius(0.5),
-            Background = new SolidColorBrush(Color.FromRgb(0x14, 0x14, 0x14)),
+            Background = Brushes.Black,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center
         }
     };
+
+    private static string RulerTime(double seconds, double step)
+    {
+        var clock = TrimSelection.Format(seconds, step < 1);
+        if (clock.StartsWith("00:", StringComparison.Ordinal)) clock = clock[3..];
+        return step < 1 ? clock.TrimEnd('0').TrimEnd('.', ',') : clock;
+    }
 
     private void DrawRuler(double spanSeconds)
     {
@@ -905,11 +922,11 @@ public partial class Editor
             Canvas.SetBottom(tick, 0);
             RulerTicksLayer.Children.Add(tick);
 
-            if (isMajor && x + 56 <= RulerCanvas.Width)
+            if (isMajor && x >= scrollX && x + 58 <= scrollX + viewportW)
             {
                 var label = new TextBlock
                 {
-                    Text = TrimSelection.Format(t),
+                    Text = RulerTime(t, step),
                     FontFamily = monoFont,
                     FontSize = 11,
                     Foreground = labelBrush
@@ -927,7 +944,8 @@ public partial class Editor
         var x = TimeToX(timelinePosition);
         Canvas.SetLeft(Playhead, x - 5.5);
         Canvas.SetLeft(RulerPlayheadCap, x - 5.5);
-        TimeLabel.Text = $"{TrimSelection.Format(timelinePosition, true)} / {TrimSelection.Format(total, true)}";
+        TimeLabel.Text = TrimSelection.Format(timelinePosition, true);
+        TimeLabel.ToolTip = $"Duração da timeline · {TrimSelection.Format(total, true)}";
         if (IsInitialized)
         {
             SplitButton.IsEnabled = !busy && CanSplitAt(timelinePosition);

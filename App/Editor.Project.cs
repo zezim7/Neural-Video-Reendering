@@ -22,7 +22,7 @@ public partial class Editor
     private int Quality => QualityPicker.SelectedItem is QualityOption option ? option.Mbps : 0;
     private sealed record QualityOption(int Mbps)
     {
-        public override string ToString() => Mbps == 0 ? "Qualidade automática" : $"{Mbps} Mbps";
+        public override string ToString() => Mbps == 0 ? "Automática" : $"{Mbps} Mbps";
     }
 
     private void ConfigureProject(UserSettings saved)
@@ -78,8 +78,8 @@ public partial class Editor
     private void RefreshProjectName()
     {
         var label = projectFile == null ? "Sem título" : Path.GetFileName(projectFile);
-        Title = $"Video NR · {label}" + (projectDirty ? " *" : "");
-        ProjectButton.Content = projectDirty ? "Projeto * ▾" : "Projeto ▾";
+        Title = $"{label}  —  Video NR" + (projectDirty ? " *" : "");
+        ProjectTitle.Text = label + (projectDirty ? " *" : "");
         ProjectButton.ToolTip = Title;
     }
 
@@ -247,6 +247,7 @@ public partial class Editor
             Queue.SelectedIndex = clips.Count == 0 ? -1 : 0;
             FitTimelineToViewport(true);
             SyncAfterSequenceMutation();
+            ShowWorkspace();
             projectFile = recovering ? null : path;
             recoveredFrom = recovering ? path : null;
             Status.Text = recovering ? "Montagem recuperada. Salve o projeto." : $"Projeto aberto • {Path.GetFileName(path)}";

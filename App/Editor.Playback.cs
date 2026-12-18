@@ -30,8 +30,8 @@ public partial class Editor
         Player.Visibility = Visibility.Visible;
         VideoTag.Visibility = Visibility.Collapsed;
         VideoPlaceholder.Visibility = Visibility.Visible;
-        VideoMessage.Text = "Arraste vídeos ou imagens";
-        VideoSubMessage.Text = "Monte camadas V1, V2… · C ou S Cortar na agulha · F Ajustar";
+        VideoMessage.Text = "Comece com um vídeo";
+        VideoSubMessage.Text = "Solte um vídeo aqui ou escolha um arquivo no computador.";
         EmptyOpenButton.Visibility = Visibility.Visible;
         EmptyPrintButton.Visibility = Visibility.Visible;
         PlayLabel.Text = "Reproduzir";
