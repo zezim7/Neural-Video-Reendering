@@ -39,17 +39,17 @@ internal static class VideoConcatenator
     private static Mode WriteWithFallback(IReadOnlyList<string> paths, string destination, bool hevc,
         Action<int>? report, CancellationToken token, bool overwrite, int bitrate, bool proxy)
     {
-        var lastProgress = -1;
-        void Notify(int current)
-        {
-            if (current < 10000 && current - lastProgress < 10) return;
-            lastProgress = current;
-            report?.Invoke(current);
-        }
         foreach (var mode in new[] { Mode.Copy, Mode.Hardware, Mode.Software })
         {
             if (proxy && mode == Mode.Copy) continue;
             token.ThrowIfCancellationRequested();
+            var lastProgress = -1;
+            void Notify(int current)
+            {
+                if (current < 10000 && current - lastProgress < 10) return;
+                lastProgress = current;
+                report?.Invoke(current);
+            }
             try
             {
                 WriteParts(paths, destination, hevc, report == null ? null : Notify, token, overwrite, bitrate, proxy, mode);

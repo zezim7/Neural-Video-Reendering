@@ -41,6 +41,7 @@ WizardStyle=modern
 AppMutex=VideoNR.Editor.Running
 CloseApplications=no
 RestartApplications=no
+ChangesAssociations=yes
 
 [Languages]
 Name: "brazilianportuguese"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
@@ -56,6 +57,12 @@ Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 Name: "{autoprograms}\Video NR"; Filename: "{app}\VideoNR.exe"
 Name: "{autodesktop}\Video NR"; Filename: "{app}\VideoNR.exe"; Tasks: desktopicon
 
+[Registry]
+Root: HKA; Subkey: "Software\Classes\.vnr"; ValueType: string; ValueName: ""; ValueData: "VideoNR.Project"; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\VideoNR.Project"; ValueType: string; ValueName: ""; ValueData: "Projeto Video NR"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\VideoNR.Project\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\VideoNR.exe,0"
+Root: HKA; Subkey: "Software\Classes\VideoNR.Project\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\VideoNR.exe"" ""%1"""
+
 [Run]
 Filename: "{app}\VideoNR.exe"; Description: "{cm:LaunchProgram,Video NR}"; Flags: nowait postinstall skipifsilent shellexec
 
@@ -64,6 +71,33 @@ brazilianportuguese.DifferentEngine=O motor nesta pasta pertence a outro pacote 
 english.DifferentEngine=This folder contains a different or incomplete engine. Uninstall the previous package before switching GPU vendors.
 
 [Code]
+function FindManifest(const Folder: String): String;
+var
+  FindRec: TFindRec;
+  Candidate: String;
+begin
+  Result := Folder + 'package-manifest.json';
+  if FileExists(Result) then Exit;
+  Result := '';
+  if FindFirst(Folder + 'versions\*', FindRec) then
+  try
+    repeat
+      if ((FindRec.Attributes and FILE_ATTRIBUTE_DIRECTORY) <> 0) and
+         (FindRec.Name <> '.') and (FindRec.Name <> '..') then
+      begin
+        Candidate := Folder + 'versions\' + FindRec.Name + '\package-manifest.json';
+        if FileExists(Candidate) then
+        begin
+          Result := Candidate;
+          Exit;
+        end;
+      end;
+    until not FindNext(FindRec);
+  finally
+    FindClose(FindRec);
+  end;
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   Folder, Manifest, Content: String;
@@ -72,11 +106,9 @@ begin
   Result := '';
   Folder := ExpandConstant('{app}\motor\');
   if not DirExists(Folder) then Exit;
-  Manifest := Folder + 'package-manifest.json';
-  if not FileExists(Manifest) then
-    Manifest := Folder + 'versions\2.2.0\package-manifest.json';
+  Manifest := FindManifest(Folder);
   Result := CustomMessage('DifferentEngine');
-  if not LoadStringFromFile(Manifest, Raw) then Exit;
+  if (Manifest = '') or (not LoadStringFromFile(Manifest, Raw)) then Exit;
   Content := Uppercase(String(Raw));
   StringChangeEx(Content, ' ', '', True);
   StringChangeEx(Content, #9, '', True);

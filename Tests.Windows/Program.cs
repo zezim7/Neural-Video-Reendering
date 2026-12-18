@@ -90,6 +90,17 @@ internal static class Program
             if (editor.Queue.Items.Count != 2 || editor.ExportButton.Content?.ToString() != "Exportar trechos (3)")
                 throw new InvalidOperationException("Desfazer remoção perdeu uma origem ou seus trechos.");
 
+            editor.AddLayerButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            if (editor.LayerCards.Items.Count != 2) throw new InvalidOperationException("Adicionar camada não criou a segunda camada.");
+            var addedLayer = editor.LayerCards.Items.Cast<NrLayer>().Last();
+            addedLayer.Intensity = .5;
+            editor.UndoButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            if (editor.LayerCards.Items.Count != 2 || Math.Abs(editor.LayerCards.Items.Cast<NrLayer>().Last().Intensity - 1.0) > 1e-6)
+                throw new InvalidOperationException("Desfazer o slider após adicionar camada não deve remover a camada.");
+            editor.UndoButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            if (editor.LayerCards.Items.Count != 1)
+                throw new InvalidOperationException("Segundo desfazer deve remover a camada adicionada.");
+
             var recoveryDir = Path.Combine(dir, "Recovery");
             var dispatcherFrame = new DispatcherFrame();
             var timeout = DateTime.UtcNow.AddSeconds(10);
@@ -103,6 +114,13 @@ internal static class Program
             Dispatcher.PushFrame(dispatcherFrame);
             check.Stop();
             var recovery = Directory.GetFiles(recoveryDir, "*.vnr").Single();
+            if (!Editor.IsRecoveryInUse(new FileInfo(recovery)))
+                throw new InvalidOperationException("Arquivo de recuperação da janela ativa deve ser reconhecido como em uso.");
+            var orphanRecovery = Path.Combine(recoveryDir, "0-orphan.vnr");
+            File.WriteAllText(orphanRecovery, "{}");
+            if (Editor.IsRecoveryInUse(new FileInfo(orphanRecovery)))
+                throw new InvalidOperationException("Recuperação órfã não deve ser considerada ativa.");
+            File.Delete(orphanRecovery);
             var recovered = ProjectStore.Read(recovery, _ => null);
             if (recovered.Library.Length != 2 || recovered.Cuts.Length != 3)
                 throw new InvalidOperationException("Recuperação automática desatualizada.");

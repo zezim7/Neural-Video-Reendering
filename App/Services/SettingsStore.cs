@@ -29,7 +29,7 @@ internal sealed record UserSettings(
     double TimelineHeight = 236,
     bool QueueOpen = true,
     List<SavedCustomPreset>? CustomPresets = null,
-    int BitrateMbps = 0, bool ModelSelected = false);
+    int BitrateMbps = 0, bool? ModelSelected = null);
 
 internal static class SettingsStore
 {
@@ -43,14 +43,21 @@ internal static class SettingsStore
     internal static UserSettings Load(string? path = null)
     {
         var file = path ?? DefaultPath;
-        if (!File.Exists(file)) return new UserSettings();
+        if (!File.Exists(file)) return new UserSettings(ModelSelected: false);
         try
         {
-            return JsonSerializer.Deserialize<UserSettings>(File.ReadAllText(file)) ?? new UserSettings();
+            var loaded = JsonSerializer.Deserialize<UserSettings>(File.ReadAllText(file)) ?? new UserSettings(ModelSelected: false);
+            if (loaded.ModelSelected is null)
+            {
+                var explicitLegacyChoice = !string.IsNullOrWhiteSpace(loaded.ModelTag)
+                    && !string.Equals(loaded.ModelTag, "original", StringComparison.OrdinalIgnoreCase);
+                loaded = loaded with { ModelSelected = explicitLegacyChoice };
+            }
+            return loaded;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
         {
-            return new UserSettings();
+            return new UserSettings(ModelSelected: false);
         }
     }
 

@@ -23,7 +23,7 @@ internal sealed class VideoExporter
 {
     internal static IReadOnlyList<string> BuildArguments(ExportRequest request, string targetOutputPath)
     {
-        var prefixCount = request.MaxFrames > 0 ? 2 : 0;
+        var prefixCount = (request.MaxFrames > 0 ? 2 : 0) + (request.BitrateMbps != 0 ? 2 : 0);
         var args = new List<string>(prefixCount + 7 + request.EncodedLayers.Length);
         if (request.MaxFrames > 0)
         {
@@ -114,8 +114,8 @@ internal sealed class VideoExporter
         if (process.ExitCode == 3 || cancellationToken.IsCancellationRequested)
             throw new OperationCanceledException(cancellationToken);
 
-        if (process.ExitCode == 2 && request.MaxFrames > 0)
-            throw new IOException("Engine.exe desatualizado (não suporta captura de 1 frame). Recompile com Build.ps1.");
+        if (process.ExitCode == 2 && (request.MaxFrames > 0 || request.BitrateMbps != 0))
+            throw new IOException("Engine.exe desatualizado (não suporta esta opção de exportação). Recompile com Build.ps1.");
 
         if (process.ExitCode != 0 || new FileInfo(exportTarget) is not { Exists: true, Length: > 0 })
         {

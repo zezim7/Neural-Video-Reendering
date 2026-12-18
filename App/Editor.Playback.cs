@@ -68,7 +68,7 @@ public partial class Editor
 
         Player.Close();
         var playbackFile = PlaybackPath(path);
-        usingProxy = playbackFile != path;
+        usingProxy = !string.Equals(playbackFile, path, StringComparison.OrdinalIgnoreCase);
         Player.Source = new Uri(playbackFile, UriKind.Absolute);
 
         if (!autoPlay)

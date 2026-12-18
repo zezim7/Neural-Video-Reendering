@@ -238,8 +238,10 @@
                         <MediaElement x:Name="Player" LoadedBehavior="Manual" UnloadedBehavior="Close" Stretch="Uniform" ScrubbingEnabled="True"
                                       MediaOpened="MediaReady" MediaFailed="MediaFailure" MediaEnded="MediaFinished"/>
 
-                        <MediaElement x:Name="SamplePlayer" LoadedBehavior="Manual" UnloadedBehavior="Close" Stretch="Uniform"
-                                      Visibility="Collapsed" MediaEnded="SampleEnded" MediaFailed="SampleFailed" Panel.ZIndex="2"/>
+                        <Border x:Name="SampleHost" Background="{StaticResource ViewportBg}" Visibility="Collapsed" Panel.ZIndex="2">
+                            <MediaElement x:Name="SamplePlayer" LoadedBehavior="Manual" UnloadedBehavior="Close" Stretch="Uniform"
+                                          MediaEnded="SampleEnded" MediaFailed="SampleFailed"/>
+                        </Border>
                         <Button x:Name="SampleButton" Content="Prévia NR" HorizontalAlignment="Right" VerticalAlignment="Top"
                                 Margin="10" Padding="9,5" Panel.ZIndex="3" Click="SampleClick"
                                 ToolTip="Renderizar até 3 segundos da montagem com o NR deste trecho"/>
@@ -256,7 +258,7 @@
                         </StackPanel>
 
                         <Border x:Name="VideoTag" Visibility="Collapsed" Background="{StaticResource OverlayBg}" BorderBrush="{StaticResource BorderControl}"
-                                BorderThickness="1" Padding="8,3" CornerRadius="3" Margin="10" HorizontalAlignment="Left" VerticalAlignment="Top">
+                                BorderThickness="1" Padding="8,3" CornerRadius="3" Margin="10" HorizontalAlignment="Left" VerticalAlignment="Top" Panel.ZIndex="3">
                             <TextBlock x:Name="VideoTagText" Text="Original" FontSize="11" Style="{StaticResource SecondaryText}"/>
                         </Border>
                     </Grid>
