@@ -47,6 +47,10 @@ Na comparação, **Sem NR** e **NR** passam pelo mesmo motor e pela mesma codifi
      - `VideoNR-AMD-win64.zip` — placas AMD Radeon RX 7000 / 9000
 2. No instalador, execute o `.exe` e siga o assistente. Na versão portátil, extraia todo o conteúdo do ZIP para uma pasta gravável e abra `VideoNR.exe`.
 
+### Atualizações na versão em desenvolvimento
+
+Clique em **Verificar atualizações** na barra inferior para consultar o GitHub. Em uma instalação AMD ou NVIDIA, escolha **Baixar instalador**. O Video NR confere o SHA-256 do arquivo antes de oferecer **Fechar e instalar**. Salve as alterações quando solicitado e siga o assistente. Se usa a versão portátil, abra **Ver no GitHub** e baixe o ZIP da sua GPU.
+
 ## Requisitos e GPUs compatíveis
 
 - **Sistema operacional:** Windows 11 x64 com drivers de GPU atualizados.

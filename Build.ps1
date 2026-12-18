@@ -3,7 +3,16 @@ $ErrorActionPreference = 'Stop'
 Push-Location $PSScriptRoot
 try {
     $includeRuntime = $SelfContained.IsPresent.ToString().ToLowerInvariant()
-    dotnet publish App/VideoNR.csproj -c Release -r win-x64 --self-contained $includeRuntime -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=$includeRuntime -p:DebugType=none -o build
+    # Match the editor assembly version to the tag used by the installer.
+    $releaseTag = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME }
+        elseif ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch' -and $env:GITHUB_EVENT_PATH) {
+            (Get-Content -LiteralPath $env:GITHUB_EVENT_PATH -Raw | ConvertFrom-Json).inputs.release_tag
+        }
+    $versionArgs = @()
+    if ("$releaseTag".Trim() -match '^v?(\d+\.\d+\.\d+)$') {
+        $versionArgs = @("-p:Version=$($Matches[1])")
+    }
+    dotnet publish App/VideoNR.csproj @versionArgs -c Release -r win-x64 --self-contained $includeRuntime -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=$includeRuntime -p:DebugType=none -o build
     if ($LASTEXITCODE -ne 0) { throw 'Falha ao publicar o aplicativo.' }
 
     $useMsvc = $false

@@ -680,6 +680,14 @@
         <!-- Minimal Status Strip -->
         <Border Grid.Row="2" Background="{StaticResource StatusBarBg}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,1,0,0" Padding="12,0">
             <DockPanel LastChildFill="True">
+                <Button x:Name="CheckUpdatesButton" DockPanel.Dock="Right" Click="CheckUpdatesClick"
+                        Style="{StaticResource SubtleButton}" Padding="8,2" Margin="8,0,0,0"
+                        AutomationProperties.Name="Verificar atualizações" ToolTip="Consultar a última versão estável no GitHub">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE72C;" Foreground="{StaticResource Accent}" FontSize="12" Margin="0,0,7,0"/>
+                        <TextBlock x:Name="UpdateLabel" Text="Verificar atualizações" FontSize="12" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
                 <Button x:Name="ShowOutputButton" DockPanel.Dock="Right" Style="{StaticResource SubtleButton}" Padding="8,2" Click="OpenOutput" Visibility="Collapsed" FontSize="11">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE838;" FontSize="11" Foreground="{StaticResource Accent}" Margin="0,0,6,0"/>
